@@ -44,6 +44,7 @@ async function StoreSelection({ store }: StorefrontProps) {
                     src={tile.image}
                     alt=""
                     fill
+                    unoptimized={tile.image.startsWith("http")}
                     sizes={beauty ? "(max-width: 640px) 40vw, (max-width: 1024px) 23vw, 160px" : "(max-width: 1440px) 32vw, 430px"}
                     className="object-contain mix-blend-multiply transition-transform duration-500 motion-safe:group-hover:scale-110"
                   />
