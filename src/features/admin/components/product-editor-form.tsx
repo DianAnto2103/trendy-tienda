@@ -22,6 +22,8 @@ import {
 } from "@/features/admin/actions";
 import type { ProductWithVariants } from "@/features/admin/queries";
 import { ProductImagesUploader } from "@/features/admin/components/product-images-uploader";
+import { ProductAttributesFields } from "@/features/admin/components/product-attributes-fields";
+import { hasAttributes } from "@/features/catalog/attributes";
 import { resolveProductImage } from "@/features/catalog/utils";
 import { cn } from "@/lib/utils";
 import type {
@@ -456,6 +458,14 @@ export function ProductEditorForm({
               </button>
             ) : null}
           </div>
+
+          {/* Características de maquillaje: se envían junto con el resto del formulario */}
+          <input
+            type="hidden"
+            name="hadAttributes"
+            value={hasAttributes(product?.attributes) ? "1" : "0"}
+          />
+          <ProductAttributesFields defaults={product?.attributes} />
 
           {/* Tarjeta Inventario y Opciones (cuando es NUEVO producto) */}
           {!isEdit ? (

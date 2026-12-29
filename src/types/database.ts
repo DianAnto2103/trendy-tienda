@@ -41,6 +41,17 @@ export type CategoryRow = {
   updated_at: string;
 };
 
+export type ProductAttributes = {
+  finish?: string;
+  coverage?: string;
+  skinTypes?: string[];
+  benefits?: string[];
+  certifications?: string[];
+  size?: string;
+  ingredients?: string;
+  howToUse?: string;
+};
+
 export type ProductRow = {
   id: string;
   category_id: string | null;
@@ -52,6 +63,8 @@ export type ProductRow = {
   compare_at_price_cents: number | null;
   status: ProductStatus;
   is_featured: boolean;
+  // Opcional: la columna existe solo tras aplicar la migración 0006.
+  attributes?: ProductAttributes | null;
   created_at: string;
   updated_at: string;
 };
@@ -186,6 +199,7 @@ export type Database = {
           compare_at_price_cents?: number | null;
           status?: ProductStatus;
           is_featured?: boolean;
+          attributes?: ProductAttributes;
           updated_at?: string;
         };
         Relationships: [];

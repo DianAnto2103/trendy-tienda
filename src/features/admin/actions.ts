@@ -9,17 +9,37 @@ import {
 } from "@/features/admin/product-csv";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAction } from "@/features/auth/guards";
+import { hasAttributes, parseAttributesFromForm } from "@/features/catalog/attributes";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   OrderStatus,
   PaymentStatus,
+  ProductAttributes,
   ProductStatus,
 } from "@/types/database";
 
 export interface AdminActionState {
   error?: string;
   success?: string;
+}
+
+// Guarda las características de maquillaje en un paso aparte para no depender
+// de la función SQL save_catalog_product. Devuelve un mensaje si falla.
+async function saveProductAttributes(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  productId: string,
+  attributes: ProductAttributes
+): Promise<string | null> {
+  const { error } = await supabase
+    .from("products")
+    .update({ attributes })
+    .eq("id", productId);
+  if (!error) return null;
+  if (error.code === "PGRST204" || error.code === "42703") {
+    return "El producto se guardó, pero faltan las características: ejecuta la migración 202612290006_product_attributes.sql en Supabase.";
+  }
+  return "El producto se guardó, pero no se pudieron guardar sus características.";
 }
 
 const VALID_PRODUCT_STATUSES: ProductStatus[] = ["draft", "active", "archived"];
@@ -166,7 +186,7 @@ export async function createProductAction(
 
   const supabase = await createSupabaseServerClient();
 
-  const { error } = await supabase.rpc("save_catalog_product", {
+  const { data: createdId, error } = await supabase.rpc("save_catalog_product", {
     p_create_only: true,
     p_product: {
       name,
@@ -187,6 +207,15 @@ export async function createProductAction(
     }],
   });
   if (error) return { error: catalogWriteError(error) };
+
+  const newAttributes = parseAttributesFromForm(formData);
+  if (createdId && hasAttributes(newAttributes)) {
+    const attributesError = await saveProductAttributes(supabase, createdId, newAttributes);
+    if (attributesError) {
+      revalidateAdminCatalog();
+      return { error: attributesError };
+    }
+  }
 
   revalidateAdminCatalog();
   return { success: `Producto "${name}" creado correctamente.` };
@@ -246,7 +275,18 @@ export async function updateProductAction(
     return { error: "No se pudo actualizar el producto." };
   }
 
+  // Si el producto nunca tuvo características y siguen vacías, no hay nada que guardar.
+  const attributes = parseAttributesFromForm(formData);
+  if (hasAttributes(attributes) || formData.get("hadAttributes") === "1") {
+    const attributesError = await saveProductAttributes(supabase, productId, attributes);
+    if (attributesError) {
+      revalidateAdminCatalog();
+      return { error: attributesError };
+    }
+  }
+
   revalidateAdminCatalog();
+  revalidatePath("/producto/[slug]", "page");
   return { success: "Producto actualizado correctamente." };
 }
 
