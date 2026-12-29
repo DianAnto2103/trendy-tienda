@@ -21,6 +21,7 @@ import {
   type AdminActionState,
 } from "@/features/admin/actions";
 import type { ProductWithVariants } from "@/features/admin/queries";
+import { ProductImagesUploader } from "@/features/admin/components/product-images-uploader";
 import { resolveProductImage } from "@/features/catalog/utils";
 import { cn } from "@/lib/utils";
 import type {
@@ -203,10 +204,9 @@ export function ProductEditorForm({
   const [showAddVariantEdit, setShowAddVariantEdit] = useState(false);
 
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
-  const previewImageUrl = resolveProductImage(
-    selectedCategory?.slug,
-    product?.slug
-  );
+  const previewImageUrl =
+    product?.uploadedImages[0]?.url ??
+    resolveProductImage(selectedCategory?.slug, product?.slug);
 
   return (
     <div className="mx-auto max-w-[1040px] space-y-5">
@@ -289,6 +289,23 @@ export function ProductEditorForm({
         </div>
       ) : null}
 
+      {/* Cargador real de imágenes a Supabase Storage (solo en modo edición, fuera del form principal) */}
+      {isEdit && product ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <ProductImagesUploader
+              productId={product.id}
+              productName={product.name}
+              images={product.uploadedImages}
+              fallbackImageUrl={resolveProductImage(
+                selectedCategory?.slug,
+                product.slug
+              )}
+            />
+          </div>
+        </div>
+      ) : null}
+
       {/* Layout principal de 2 columnas estilo Captura 2 */}
       <form
         id="shopify-product-form"
@@ -303,29 +320,31 @@ export function ProductEditorForm({
 
         {/* COLUMNA IZQUIERDA (Principal) */}
         <div className="space-y-5 lg:col-span-8">
-          {/* Tarjeta Multimedia estilo Captura 2 */}
-          <div className="rounded-2xl border border-[#e3e3e3] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#d4d4d4] bg-[#fafafa] px-4 py-6 text-center">
-              <div className="relative size-20 overflow-hidden rounded-xl border border-[#e5e5e5] bg-white shadow-xs">
-                <Image
-                  src={previewImageUrl}
-                  alt="Vista previa multimedia"
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                />
+          {/* Tarjeta Multimedia en modo creación */}
+          {!isEdit ? (
+            <div className="rounded-2xl border border-[#e3e3e3] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#d4d4d4] bg-[#fafafa] px-4 py-6 text-center">
+                <div className="relative size-20 overflow-hidden rounded-xl border border-[#e5e5e5] bg-white shadow-xs">
+                  <Image
+                    src={previewImageUrl}
+                    alt="Vista previa multimedia"
+                    fill
+                    unoptimized={previewImageUrl.startsWith("http")}
+                    sizes="80px"
+                    className="object-cover"
+                  />
+                </div>
+                <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#303030]">
+                  <ImagePlus className="size-3.5 text-[#616161]" />
+                  Primero publica el producto para subir sus fotos propias
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#737373]">
+                  Mientras tanto, usa automáticamente la portada de{" "}
+                  <strong>{selectedCategory?.name ?? "General"}</strong>.
+                </p>
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#303030]">
-                <ImagePlus className="size-3.5 text-[#616161]" />
-                Imagen vinculada automáticamente a la colección{" "}
-                <strong>{selectedCategory?.name ?? "General"}</strong>
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#737373]">
-                Al cambiar de colección en el panel derecho, la portada se
-                actualiza automáticamente.
-              </p>
             </div>
-          </div>
+          ) : null}
 
           {/* Nombre grande + Descripción estilo Captura 2 */}
           <div className="space-y-4 rounded-2xl border border-[#e3e3e3] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">

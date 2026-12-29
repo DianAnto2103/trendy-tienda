@@ -10,6 +10,7 @@ import {
 import { previewCategories, previewProducts } from "./preview";
 import type {
   CategoryRow,
+  ProductImageRow,
   ProductRow,
   ProductVariantRow,
 } from "@/types/database";
@@ -65,7 +66,8 @@ export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => 
 function assembleProducts(
   products: ProductRow[],
   categories: Pick<CategoryRow, "id" | "name" | "slug">[],
-  variants: ProductVariantRow[]
+  variants: ProductVariantRow[],
+  uploadedImages: ProductImageRow[] = []
 ): PublicProduct[] {
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const variantsByProduct = new Map<string, ProductVariantRow[]>();
@@ -75,8 +77,28 @@ function assembleProducts(
     variantsByProduct.set(variant.product_id, list);
   }
 
+  const imagesByProduct = new Map<string, ProductImageRow[]>();
+  for (const img of uploadedImages) {
+    const list = imagesByProduct.get(img.product_id) ?? [];
+    list.push(img);
+    imagesByProduct.set(img.product_id, list);
+  }
+
   return products.map((product) => {
     const cat = product.category_id ? categoryById.get(product.category_id) : null;
+    const customImages = imagesByProduct.get(product.id) ?? [];
+    if (customImages.length > 0) {
+      const [primary, ...rest] = customImages;
+      return {
+        ...product,
+        category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : null,
+        store: storeFor(cat?.slug),
+        variants: variantsByProduct.get(product.id) ?? [],
+        imageUrl: primary.url,
+        images: rest.length > 0 ? rest.map((r) => r.url) : undefined,
+      };
+    }
+
     const media = resolveProductMedia(product.slug, cat?.slug);
     return {
       ...product,
@@ -142,7 +164,7 @@ const readCatalog = cache(async (): Promise<PublicProduct[]> => {
   if (!isSupabaseConfigured()) return previewProducts;
 
   const supabase = await createSupabaseServerClient();
-  const [categories, products, variants] = await Promise.all([
+  const [categories, products, variants, uploadedImages] = await Promise.all([
     getPublicCategories(),
     supabase
       .from("products")
@@ -156,9 +178,20 @@ const readCatalog = cache(async (): Promise<PublicProduct[]> => {
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
+    supabase
+      .from("product_images")
+      .select("*")
+      .order("is_primary", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
   ]);
   if (products.error || variants.error) throw new Error("No se pudo cargar el catálogo.");
-  return assembleProducts(products.data, categories, variants.data);
+  return assembleProducts(
+    products.data,
+    categories,
+    variants.data,
+    uploadedImages.error ? [] : (uploadedImages.data ?? [])
+  );
 });
 
 export async function getPublicCatalog(filters: CatalogFilters = {}): Promise<PublicProduct[]> {
@@ -207,7 +240,7 @@ export const getPublicProductBySlug = cache(async (slug: string) => {
   if (relatedError) throw new Error("No se pudieron cargar los productos relacionados.");
 
   const products = [product, ...related];
-  const [categories, variants] = await Promise.all([
+  const [categories, variants, uploadedImages] = await Promise.all([
     product.category_id
       ? supabase.from("categories").select("id, name, slug")
           .eq("is_active", true)
@@ -220,9 +253,21 @@ export const getPublicProductBySlug = cache(async (slug: string) => {
       .in("product_id", products.map((p) => p.id))
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
+    supabase
+      .from("product_images")
+      .select("*")
+      .in("product_id", products.map((p) => p.id))
+      .order("is_primary", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
   ]);
   if (categories.error || variants.error) throw new Error("No se pudo cargar el detalle del producto.");
 
-  const [main, ...others] = assembleProducts(products, categories.data, variants.data);
+  const [main, ...others] = assembleProducts(
+    products,
+    categories.data,
+    variants.data,
+    uploadedImages.error ? [] : (uploadedImages.data ?? [])
+  );
   return { product: main, related: relatedProducts(main, others) };
 });

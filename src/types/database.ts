@@ -71,6 +71,18 @@ export type ProductVariantRow = {
   updated_at: string;
 };
 
+export type ProductImageRow = {
+  id: string;
+  product_id: string;
+  variant_id: string | null;
+  storage_path: string;
+  url: string;
+  alt_text: string;
+  is_primary: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
 export type OrderRow = {
   id: string;
   order_number: string;
@@ -205,6 +217,27 @@ export type Database = {
           is_active?: boolean;
           sort_order?: number;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      product_images: {
+        Row: ProductImageRow;
+        Insert: {
+          id?: string;
+          product_id: string;
+          variant_id?: string | null;
+          storage_path: string;
+          url: string;
+          alt_text?: string;
+          is_primary?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          variant_id?: string | null;
+          alt_text?: string;
+          is_primary?: boolean;
+          sort_order?: number;
         };
         Relationships: [];
       };

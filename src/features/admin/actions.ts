@@ -9,6 +9,7 @@ import {
 } from "@/features/admin/product-csv";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAction } from "@/features/auth/guards";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   OrderStatus,
@@ -585,4 +586,207 @@ export async function deleteCategoryAction(
 
   revalidateAdminCatalog();
   return { success: "Colección eliminada." };
+}
+
+const PRODUCT_IMAGES_BUCKET = "product-images";
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+export async function uploadProductImageAction(
+  _prevState: AdminActionState,
+  formData: FormData
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const productId = String(formData.get("productId") ?? "").trim();
+  const altText = String(formData.get("altText") ?? "").trim();
+  const file = formData.get("file");
+
+  if (!productId) {
+    return { error: "Identificador de producto inválido." };
+  }
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Selecciona una imagen válida (JPG, PNG o WEBP)." };
+  }
+
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { error: "La imagen no debe superar los 5 MB." };
+  }
+
+  const ext = ALLOWED_IMAGE_TYPES[file.type];
+  if (!ext) {
+    return { error: "Formato no permitido. Usa JPG, PNG o WEBP." };
+  }
+
+  const safeBase = file.name
+    .replace(/\.[^.]+$/, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "foto";
+
+  const storagePath = `products/${productId}/${Date.now()}-${safeBase}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  const adminClient = createSupabaseAdminClient();
+
+  const { error: uploadError } = await adminClient.storage
+    .from(PRODUCT_IMAGES_BUCKET)
+    .upload(storagePath, buffer, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (uploadError) {
+    return {
+      error: `No se pudo subir la imagen a Storage: ${uploadError.message}`,
+    };
+  }
+
+  const {
+    data: { publicUrl },
+  } = adminClient.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(storagePath);
+
+  const { count: existingCount, error: countError } = await adminClient
+    .from("product_images")
+    .select("id", { count: "exact", head: true })
+    .eq("product_id", productId);
+
+  if (countError) {
+    await adminClient.storage.from(PRODUCT_IMAGES_BUCKET).remove([storagePath]);
+    return {
+      error:
+        "Falta ejecutar la migración SQL 202612290004_product_images_storage.sql en Supabase.",
+    };
+  }
+
+  const isPrimary = (existingCount ?? 0) === 0;
+  const { error: insertError } = await adminClient
+    .from("product_images")
+    .insert({
+      product_id: productId,
+      storage_path: storagePath,
+      url: publicUrl,
+      alt_text: altText,
+      is_primary: isPrimary,
+      sort_order: existingCount ?? 0,
+    });
+
+  if (insertError) {
+    await adminClient.storage.from(PRODUCT_IMAGES_BUCKET).remove([storagePath]);
+    return { error: "No se pudo registrar la imagen en la base de datos." };
+  }
+
+  revalidateAdminCatalog();
+  revalidatePath(`/admin/productos/${productId}`);
+  return { success: "Imagen subida correctamente." };
+}
+
+export async function setPrimaryProductImageAction(
+  _prevState: AdminActionState,
+  formData: FormData
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const productId = String(formData.get("productId") ?? "").trim();
+  const imageId = String(formData.get("imageId") ?? "").trim();
+
+  if (!productId || !imageId) {
+    return { error: "Imagen inválida." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error: resetErr } = await supabase
+    .from("product_images")
+    .update({ is_primary: false })
+    .eq("product_id", productId);
+
+  if (resetErr) {
+    return { error: "No se pudo actualizar la imagen principal." };
+  }
+
+  const { error: setErr } = await supabase
+    .from("product_images")
+    .update({ is_primary: true })
+    .eq("id", imageId)
+    .eq("product_id", productId);
+
+  if (setErr) {
+    return { error: "No se pudo marcar la imagen como principal." };
+  }
+
+  revalidateAdminCatalog();
+  revalidatePath(`/admin/productos/${productId}`);
+  return { success: "Imagen principal actualizada." };
+}
+
+export async function deleteProductImageAction(
+  _prevState: AdminActionState,
+  formData: FormData
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const productId = String(formData.get("productId") ?? "").trim();
+  const imageId = String(formData.get("imageId") ?? "").trim();
+
+  if (!productId || !imageId) {
+    return { error: "Imagen inválida." };
+  }
+
+  const adminClient = createSupabaseAdminClient();
+  const { data: row, error: findErr } = await adminClient
+    .from("product_images")
+    .select("id, storage_path, is_primary")
+    .eq("id", imageId)
+    .eq("product_id", productId)
+    .maybeSingle();
+
+  if (findErr || !row) {
+    return { error: "No se encontró la imagen." };
+  }
+
+  await adminClient.storage
+    .from(PRODUCT_IMAGES_BUCKET)
+    .remove([row.storage_path]);
+
+  const { error: delErr } = await adminClient
+    .from("product_images")
+    .delete()
+    .eq("id", imageId);
+
+  if (delErr) {
+    return { error: "No se pudo eliminar la imagen." };
+  }
+
+  if (row.is_primary) {
+    const { data: nextImg } = await adminClient
+      .from("product_images")
+      .select("id")
+      .eq("product_id", productId)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (nextImg) {
+      await adminClient
+        .from("product_images")
+        .update({ is_primary: true })
+        .eq("id", nextImg.id);
+    }
+  }
+
+  revalidateAdminCatalog();
+  revalidatePath(`/admin/productos/${productId}`);
+  return { success: "Imagen eliminada." };
 }
