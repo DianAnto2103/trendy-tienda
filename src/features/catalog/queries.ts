@@ -1,38 +1,18 @@
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { formatPen, resolveProductImage } from "@/features/catalog/utils";
 import type {
   CategoryRow,
   ProductRow,
   ProductVariantRow,
 } from "@/types/database";
 
+export { formatPen, resolveProductImage };
+
 export interface PublicProduct extends ProductRow {
   category: Pick<CategoryRow, "id" | "name" | "slug"> | null;
   variants: ProductVariantRow[];
   imageUrl: string;
-}
-
-const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  labios: "/images/categories/labios.jpg",
-  rostro: "/images/categories/rostro.jpg",
-  ojos: "/images/categories/ojos.jpg",
-  sets: "/images/categories/sets.jpg",
-  accesorios: "/images/categories/accesorios.jpg",
-  cuidado: "/images/categories/cuidado.jpg",
-};
-
-const DEFAULT_PRODUCT_IMAGE = "/images/campaigns/beauty-essentials.jpg";
-
-export function resolveProductImage(categorySlug?: string | null): string {
-  if (!categorySlug) return DEFAULT_PRODUCT_IMAGE;
-  return CATEGORY_FALLBACK_IMAGES[categorySlug] ?? DEFAULT_PRODUCT_IMAGE;
-}
-
-export function formatPen(cents: number): string {
-  return new Intl.NumberFormat("es-PE", {
-    style: "currency",
-    currency: "PEN",
-  }).format(cents / 100);
 }
 
 export async function getPublicCategories(): Promise<CategoryRow[]> {

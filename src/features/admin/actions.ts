@@ -61,6 +61,8 @@ function parseNonNegativeInt(raw: FormDataEntryValue | null): number | null {
 function revalidateAdminCatalog() {
   revalidatePath("/admin");
   revalidatePath("/admin/productos");
+  revalidatePath("/admin/colecciones");
+  revalidatePath("/admin/inventario");
   revalidatePath("/maquillaje");
   revalidatePath("/catalogo");
 }
@@ -206,7 +208,9 @@ export async function updateProductAction(
   const name = String(formData.get("name") ?? "").trim();
   const categoryId = String(formData.get("categoryId") ?? "").trim();
   const shortDescription = String(formData.get("shortDescription") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const priceCents = parsePriceToCents(formData.get("price"));
+  const compareAtCents = parsePriceToCents(formData.get("compareAtPrice"));
   const status = String(formData.get("status") ?? "") as ProductStatus;
   const isFeatured = formData.get("isFeatured") === "on";
 
@@ -233,7 +237,9 @@ export async function updateProductAction(
       name,
       category_id: categoryId || null,
       short_description: shortDescription || null,
+      description: description || null,
       base_price_cents: priceCents,
+      compare_at_price_cents: compareAtCents,
       status,
       is_featured: isFeatured,
     })
@@ -244,7 +250,7 @@ export async function updateProductAction(
   }
 
   revalidateAdminCatalog();
-  return { success: "Producto actualizado." };
+  return { success: "Producto actualizado correctamente." };
 }
 
 export async function deleteProductAction(
@@ -569,12 +575,20 @@ export async function importProductsCsvAction(
     const name = pickField(values, ["nombre", "name", "producto"]);
     const rawSlug = pickField(values, ["slug"]);
     const categoryText = pickField(values, ["categoria", "category"]);
+    if (!name && categoryText.toUpperCase() === "TOTAL") {
+      continue;
+    }
     const shortDescription = pickField(values, [
       "descripcion_corta",
       "short_description",
       "descripcion",
     ]);
-    const rawPrice = pickField(values, ["precio", "price", "precio_base"]);
+    const rawPrice = pickField(values, [
+      "precio",
+      "price",
+      "precio_base",
+      "precio_(s/)",
+    ]);
     const rawStatus = pickField(values, ["estado", "status"]).toLowerCase();
     const rawFeatured = pickField(values, ["destacado", "is_featured"]).toLowerCase();
     const variantName =
@@ -759,4 +773,91 @@ export async function importProductsCsvAction(
   }
 
   return { success: summary };
+}
+
+export async function bulkAssignCollectionAction(
+  productIds: string[],
+  categoryId: string | null
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const cleanIds = productIds.filter(Boolean);
+  if (cleanIds.length === 0) {
+    return { error: "Selecciona al menos un producto." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("products")
+    .update({ category_id: categoryId || null })
+    .in("id", cleanIds);
+
+  if (error) {
+    return { error: "No se pudo asignar la colección a los productos seleccionados." };
+  }
+
+  revalidateAdminCatalog();
+  return {
+    success: `${cleanIds.length} ${
+      cleanIds.length === 1 ? "producto actualizado" : "productos actualizados"
+    } en la colección.`,
+  };
+}
+
+export async function bulkUpdateProductStatusAction(
+  productIds: string[],
+  status: ProductStatus
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const cleanIds = productIds.filter(Boolean);
+  if (cleanIds.length === 0) {
+    return { error: "Selecciona al menos un producto." };
+  }
+  if (!VALID_PRODUCT_STATUSES.includes(status)) {
+    return { error: "Estado no válido." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("products")
+    .update({ status })
+    .in("id", cleanIds);
+
+  if (error) {
+    return { error: "No se pudo actualizar el estado de los productos." };
+  }
+
+  revalidateAdminCatalog();
+  return {
+    success: `${cleanIds.length} ${
+      cleanIds.length === 1 ? "producto actualizado" : "productos actualizados"
+    }.`,
+  };
+}
+
+export async function deleteCategoryAction(
+  _prevState: AdminActionState,
+  formData: FormData
+): Promise<AdminActionState> {
+  const auth = await verifyAdminAction();
+  if (!auth.ok) return { error: auth.error };
+
+  const categoryId = String(formData.get("categoryId") ?? "").trim();
+  if (!categoryId) return { error: "Colección inválida." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("categories")
+    .delete()
+    .eq("id", categoryId);
+
+  if (error) {
+    return { error: "No se pudo eliminar la colección." };
+  }
+
+  revalidateAdminCatalog();
+  return { success: "Colección eliminada." };
 }

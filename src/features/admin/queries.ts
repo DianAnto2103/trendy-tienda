@@ -112,6 +112,46 @@ export async function getAdminCatalogData(): Promise<{
   return { categories, products };
 }
 
+export async function getAdminProductById(productId: string): Promise<{
+  product: ProductWithVariants | null;
+  categories: CategoryRow[];
+}> {
+  const supabase = await createSupabaseServerClient();
+
+  const [{ data: categoriesData }, { data: productData }, { data: variantsData }] =
+    await Promise.all([
+      supabase
+        .from("categories")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase.from("products").select("*").eq("id", productId).maybeSingle(),
+      supabase
+        .from("product_variants")
+        .select("*")
+        .eq("product_id", productId)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+    ]);
+
+  const categories = categoriesData ?? [];
+  if (!productData) {
+    return { product: null, categories };
+  }
+
+  const categoryName =
+    categories.find((c) => c.id === productData.category_id)?.name ?? null;
+
+  return {
+    categories,
+    product: {
+      ...productData,
+      category_name: categoryName,
+      variants: variantsData ?? [],
+    },
+  };
+}
+
 export async function getAdminOrdersData(): Promise<OrderWithItems[]> {
   const supabase = await createSupabaseServerClient();
 

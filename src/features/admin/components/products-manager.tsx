@@ -1,25 +1,30 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Download, FileSpreadsheet, Plus, Trash2, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useActionState, useMemo, useState, useTransition } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  createCategoryAction,
-  createProductAction,
-  createVariantAction,
-  deleteProductAction,
-  deleteVariantAction,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Plus,
+  Search,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  bulkAssignCollectionAction,
+  bulkUpdateProductStatusAction,
   importProductsCsvAction,
-  updateProductAction,
-  updateVariantStockAction,
   type AdminActionState,
 } from "@/features/admin/actions";
 import type { ProductWithVariants } from "@/features/admin/queries";
-import type {
-  CategoryRow,
-  ProductStatus,
-  ProductVariantRow,
-} from "@/types/database";
+import { resolveProductImage } from "@/features/catalog/utils";
+import { cn } from "@/lib/utils";
+import type { CategoryRow, ProductStatus } from "@/types/database";
 
 interface ProductsManagerProps {
   categories: CategoryRow[];
@@ -27,483 +32,209 @@ interface ProductsManagerProps {
 }
 
 const INITIAL_STATE: AdminActionState = {};
+const PAGE_SIZE = 50;
 
-const STATUS_LABELS: Record<ProductStatus, string> = {
-  active: "Activo",
-  draft: "Borrador",
-  archived: "Archivado",
+const STATUS_BADGE: Record<
+  ProductStatus,
+  { label: string; className: string }
+> = {
+  active: {
+    label: "Activo",
+    className: "bg-[#d4f4dd] text-[#116329]",
+  },
+  draft: {
+    label: "Borrador",
+    className: "bg-[#e3e9f4] text-[#284b7a]",
+  },
+  archived: {
+    label: "Archivado",
+    className: "bg-[#ebebeb] text-[#525252]",
+  },
 };
 
-function formatPriceInput(cents: number | null): string {
-  if (cents === null || cents === undefined) return "";
-  return (cents / 100).toFixed(2);
+function formatPen(cents: number): string {
+  return new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: "PEN",
+  }).format(cents / 100);
 }
 
-function ActionFeedback({ state }: { state: AdminActionState }) {
-  if (state.error) {
-    return (
-      <p
-        role="alert"
-        className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-      >
-        {state.error}
-      </p>
-    );
-  }
-  if (state.success) {
-    return (
-      <p
-        role="status"
-        className="rounded-md border border-wine/20 bg-blush px-3 py-2 text-xs text-wine"
-      >
-        {state.success}
-      </p>
-    );
-  }
-  return null;
-}
-
-function VariantRowEditor({
-  variant,
-  basePriceCents,
-}: {
-  variant: ProductVariantRow;
-  basePriceCents: number;
-}) {
-  const [updateState, updateAction, isUpdating] = useActionState(
-    updateVariantStockAction,
-    INITIAL_STATE
-  );
-  const [deleteState, deleteAction, isDeleting] = useActionState(
-    deleteVariantAction,
-    INITIAL_STATE
-  );
-
-  return (
-    <div className="rounded-md border border-border/80 bg-nude/40 p-3">
-      <form
-        action={updateAction}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
-      >
-        <input type="hidden" name="variantId" value={variant.id} />
-
-        <div className="sm:col-span-4">
-          <div className="flex items-center gap-2">
-            {variant.shade_hex ? (
-              <span
-                className="inline-block size-3.5 shrink-0 rounded-full border border-border"
-                style={{ backgroundColor: variant.shade_hex }}
-                title={variant.shade_hex}
-              />
-            ) : null}
-            <span className="text-sm font-medium text-ink">{variant.name}</span>
-          </div>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            {variant.sku ? `SKU: ${variant.sku}` : "Sin SKU"}
-            {variant.presentation ? ` · ${variant.presentation}` : ""}
-          </p>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`stock-${variant.id}`}
-            className="block text-[11px] font-medium text-ink-muted"
-          >
-            Stock
-          </label>
-          <input
-            id={`stock-${variant.id}`}
-            name="stock"
-            type="number"
-            min={0}
-            step={1}
-            defaultValue={variant.stock_quantity}
-            required
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`price-${variant.id}`}
-            className="block text-[11px] font-medium text-ink-muted"
-          >
-            Precio (S/)
-          </label>
-          <input
-            id={`price-${variant.id}`}
-            name="price"
-            type="number"
-            min={0}
-            step="0.01"
-            defaultValue={formatPriceInput(variant.price_cents)}
-            placeholder={formatPriceInput(basePriceCents)}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`active-${variant.id}`}
-            className="block text-[11px] font-medium text-ink-muted"
-          >
-            Estado
-          </label>
-          <select
-            id={`active-${variant.id}`}
-            name="isActive"
-            defaultValue={variant.is_active ? "true" : "false"}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="true">Activa</option>
-            <option value="false">Oculta</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2 sm:col-span-2 sm:justify-end">
-          <Button type="submit" size="sm" disabled={isUpdating} className="h-9 px-3">
-            {isUpdating ? "..." : "Guardar"}
-          </Button>
-        </div>
-      </form>
-
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex-1">
-          <ActionFeedback state={updateState.error || updateState.success ? updateState : deleteState} />
-        </div>
-        <form action={deleteAction}>
-          <input type="hidden" name="variantId" value={variant.id} />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="xs"
-            disabled={isDeleting}
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="size-3.5" />
-            Quitar variante
-          </Button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function ProductCardEditor({
-  product,
+export function ProductsManager({
   categories,
-}: {
-  product: ProductWithVariants;
-  categories: CategoryRow[];
-}) {
-  const [updateState, updateAction, isUpdating] = useActionState(
-    updateProductAction,
-    INITIAL_STATE
-  );
-  const [deleteState, deleteAction, isDeleting] = useActionState(
-    deleteProductAction,
-    INITIAL_STATE
-  );
-  const [variantState, createVariantFormAction, isCreatingVariant] =
-    useActionState(createVariantAction, INITIAL_STATE);
-  const [showAddVariant, setShowAddVariant] = useState(false);
+  products,
+}: ProductsManagerProps) {
+  const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState<"all" | ProductStatus>("all");
+  const [collectionFilter, setCollectionFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
-  const totalStock = product.variants.reduce(
-    (sum, v) => sum + (v.is_active ? v.stock_quantity : 0),
-    0
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkCollectionId, setBulkCollectionId] = useState<string>("");
+  const [bulkFeedback, setBulkFeedback] = useState<AdminActionState>({});
+  const [isBulkPending, startBulkTransition] = useTransition();
 
-  return (
-    <article className="rounded-lg border border-border bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 pb-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-serif text-xl font-medium text-wine">
-              {product.name}
-            </h3>
-            <span className="rounded-full bg-blush px-2.5 py-0.5 text-xs font-medium text-wine">
-              {STATUS_LABELS[product.status]}
-            </span>
-            {product.is_featured ? (
-              <span className="rounded-full bg-nude px-2.5 py-0.5 text-xs font-medium text-ink">
-                Destacado
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-1 text-xs text-ink-muted">
-            Slug: <code>{product.slug}</code> · Categoría:{" "}
-            {product.category_name ?? "Sin categoría"} · Stock total activo:{" "}
-            <strong className="text-ink">{totalStock}</strong>
-          </p>
-        </div>
-
-        <form action={deleteAction}>
-          <input type="hidden" name="productId" value={product.id} />
-          <Button
-            type="submit"
-            variant="destructive"
-            size="sm"
-            disabled={isDeleting}
-          >
-            <Trash2 className="size-3.5" />
-            {isDeleting ? "Eliminando..." : "Eliminar"}
-          </Button>
-        </form>
-      </div>
-
-      <form
-        action={updateAction}
-        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
-      >
-        <input type="hidden" name="productId" value={product.id} />
-
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={`prod-name-${product.id}`}
-            className="block text-xs font-medium text-ink"
-          >
-            Nombre
-          </label>
-          <input
-            id={`prod-name-${product.id}`}
-            name="name"
-            type="text"
-            required
-            defaultValue={product.name}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div className="sm:col-span-3">
-          <label
-            htmlFor={`prod-cat-${product.id}`}
-            className="block text-xs font-medium text-ink"
-          >
-            Categoría
-          </label>
-          <select
-            id={`prod-cat-${product.id}`}
-            name="categoryId"
-            defaultValue={product.category_id ?? ""}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">Sin categoría</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`prod-price-${product.id}`}
-            className="block text-xs font-medium text-ink"
-          >
-            Precio base (S/)
-          </label>
-          <input
-            id={`prod-price-${product.id}`}
-            name="price"
-            type="number"
-            min={0}
-            step="0.01"
-            required
-            defaultValue={formatPriceInput(product.base_price_cents)}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`prod-status-${product.id}`}
-            className="block text-xs font-medium text-ink"
-          >
-            Estado
-          </label>
-          <select
-            id={`prod-status-${product.id}`}
-            name="status"
-            defaultValue={product.status}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="active">Activo</option>
-            <option value="draft">Borrador</option>
-            <option value="archived">Archivado</option>
-          </select>
-        </div>
-
-        <div className="sm:col-span-2 flex items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-ink">
-            <input
-              type="checkbox"
-              name="isFeatured"
-              defaultChecked={product.is_featured}
-              className="size-4 accent-wine"
-            />
-            Destacado
-          </label>
-
-          <Button type="submit" size="sm" disabled={isUpdating} className="h-9 px-3">
-            {isUpdating ? "..." : "Guardar"}
-          </Button>
-        </div>
-
-        <div className="sm:col-span-12">
-          <label
-            htmlFor={`prod-desc-${product.id}`}
-            className="block text-xs font-medium text-ink"
-          >
-            Descripción corta
-          </label>
-          <input
-            id={`prod-desc-${product.id}`}
-            name="shortDescription"
-            type="text"
-            defaultValue={product.short_description ?? ""}
-            placeholder="Resumen breve para tarjetas y listado"
-            className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-      </form>
-
-      <div className="mt-3">
-        <ActionFeedback
-          state={updateState.error || updateState.success ? updateState : deleteState}
-        />
-      </div>
-
-      <div className="mt-5 border-t border-border/70 pt-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold text-wine">
-            Variantes / tonos e inventario ({product.variants.length})
-          </h4>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowAddVariant((prev) => !prev)}
-          >
-            <Plus className="size-3.5" />
-            {showAddVariant ? "Cerrar" : "Agregar variante"}
-          </Button>
-        </div>
-
-        {showAddVariant ? (
-          <form
-            action={createVariantFormAction}
-            className="mb-4 rounded-md border border-wine/20 bg-blush/40 p-3 space-y-3"
-          >
-            <input type="hidden" name="productId" value={product.id} />
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-medium text-ink">
-                  Nombre de tono / variante *
-                </label>
-                <input
-                  name="name"
-                  type="text"
-                  required
-                  placeholder="Ej. 02 Rose Nude"
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-ink">
-                  SKU
-                </label>
-                <input
-                  name="sku"
-                  type="text"
-                  placeholder="TRD-002"
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-ink">
-                  Color (#hex)
-                </label>
-                <input
-                  name="shadeHex"
-                  type="text"
-                  placeholder="#C97B7D"
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-ink">
-                  Precio (opcional)
-                </label>
-                <input
-                  name="price"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder={formatPriceInput(product.base_price_cents)}
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-ink">
-                  Stock inicial *
-                </label>
-                <input
-                  name="stock"
-                  type="number"
-                  min={0}
-                  step={1}
-                  defaultValue={0}
-                  required
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex-1">
-                <ActionFeedback state={variantState} />
-              </div>
-              <Button type="submit" size="sm" disabled={isCreatingVariant}>
-                {isCreatingVariant ? "Agregando..." : "Guardar variante"}
-              </Button>
-            </div>
-          </form>
-        ) : null}
-
-        <div className="space-y-2.5">
-          {product.variants.map((variant) => (
-            <VariantRowEditor
-              key={variant.id}
-              variant={variant}
-              basePriceCents={product.base_price_cents}
-            />
-          ))}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-export function ProductsManager({ categories, products }: ProductsManagerProps) {
-  const [createState, createFormAction, isCreating] = useActionState(
-    createProductAction,
-    INITIAL_STATE
-  );
-  const [catState, catFormAction, isCreatingCat] = useActionState(
-    createCategoryAction,
-    INITIAL_STATE
-  );
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [csvState, csvFormAction, isImportingCsv] = useActionState(
     importProductsCsvAction,
     INITIAL_STATE
   );
-  const [search, setSearch] = useState("");
+
+  const categorySlugById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.slug])),
+    [categories]
+  );
+
+  const metrics = useMemo(() => {
+    let activeCount = 0;
+    let totalStock = 0;
+    let lowOrZeroCount = 0;
+
+    for (const p of products) {
+      if (p.status === "active") activeCount += 1;
+      const stock = p.variants.reduce(
+        (sum, v) => sum + (v.is_active ? v.stock_quantity : 0),
+        0
+      );
+      totalStock += stock;
+      if (stock <= 2) lowOrZeroCount += 1;
+    }
+
+    return { activeCount, totalStock, lowOrZeroCount };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (collectionFilter === "none" && p.category_id !== null) return false;
+      if (
+        collectionFilter !== "all" &&
+        collectionFilter !== "none" &&
+        p.category_id !== collectionFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        (p.category_name ?? "").toLowerCase().includes(q) ||
+        p.variants.some((v) => (v.sku ?? "").toLowerCase().includes(q))
+      );
+    });
+  }, [products, statusFilter, collectionFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const pageItems = filteredProducts.slice(startIndex, startIndex + PAGE_SIZE);
+
+  const allPageSelected =
+    pageItems.length > 0 &&
+    pageItems.every((item) => selectedIds.includes(item.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allPageSelected) {
+      const pageIdSet = new Set(pageItems.map((i) => i.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+    } else {
+      const next = new Set(selectedIds);
+      pageItems.forEach((i) => next.add(i.id));
+      setSelectedIds([...next]);
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkAssignCollection = () => {
+    if (selectedIds.length === 0) return;
+    startBulkTransition(async () => {
+      const result = await bulkAssignCollectionAction(
+        selectedIds,
+        bulkCollectionId || null
+      );
+      setBulkFeedback(result);
+      if (result.success) {
+        setSelectedIds([]);
+        router.refresh();
+      }
+    });
+  };
+
+  const handleBulkStatus = (status: ProductStatus) => {
+    if (selectedIds.length === 0) return;
+    startBulkTransition(async () => {
+      const result = await bulkUpdateProductStatusAction(selectedIds, status);
+      setBulkFeedback(result);
+      if (result.success) {
+        setSelectedIds([]);
+        router.refresh();
+      }
+    });
+  };
+
+  const handleExportCsv = () => {
+    const header = [
+      "CATEGORÍA",
+      "PRODUCTO",
+      "PRECIO (S/)",
+      "ESTADO",
+      "VARIANTE",
+      "SKU",
+      "STOCK",
+    ];
+    const lines = [header.join(",")];
+
+    for (const p of filteredProducts) {
+      const cat = p.category_name ?? "";
+      const variants =
+        p.variants.length > 0
+          ? p.variants
+          : [
+              {
+                name: "Estándar",
+                sku: "",
+                price_cents: p.base_price_cents,
+                stock_quantity: 0,
+              },
+            ];
+      for (const v of variants) {
+        const price = ((v.price_cents ?? p.base_price_cents) / 100).toFixed(2);
+        const cols = [
+          cat,
+          p.name,
+          price,
+          p.status,
+          v.name,
+          v.sku ?? "",
+          String(v.stock_quantity),
+        ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
+        lines.push(cols.join(","));
+      }
+    }
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "trendy-productos-export.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const handleDownloadCsvTemplate = () => {
     const csvSample = [
       "nombre,categoria,precio,estado,destacado,variante,sku,color_hex,stock,descripcion_corta",
       "Gloss Labial Berry Glow,Labios,49.90,active,si,01 Berry Rose,TRD-LAB-01,#B84A62,25,Acabado brillante hidratante",
-      "Gloss Labial Berry Glow,Labios,49.90,active,si,02 Rose Nude,TRD-LAB-02,#D68C94,18,Acabado brillante hidratante",
       "Base Fluida Silk,Rostro,89.00,active,no,Tono Beige Medio,TRD-ROS-01,#D8B094,12,Cobertura media natural",
     ].join("\n");
 
@@ -520,348 +251,492 @@ export function ProductsManager({ categories, products }: ProductsManagerProps) 
     URL.revokeObjectURL(url);
   };
 
-  const filteredProducts = products.filter((p) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.slug.toLowerCase().includes(q) ||
-      (p.category_name ?? "").toLowerCase().includes(q)
-    );
-  });
-
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section
-          aria-labelledby="nuevo-producto-heading"
-          className="rounded-lg border border-border bg-white p-6 lg:col-span-8"
-        >
-          <h2
-            id="nuevo-producto-heading"
-            className="font-serif text-xl font-medium text-wine"
+    <div className="space-y-4">
+      {/* Encabezado estilo Shopify */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight text-[#1a1a1a]">
+          Productos
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 text-xs font-medium text-[#303030] shadow-[0_1px_1px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#f5f5f5] cursor-pointer"
           >
-            Nuevo producto
-          </h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Crea un producto y su variante inicial con stock real en Supabase.
+            <Upload className="size-3.5" />
+            Importar
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 text-xs font-medium text-[#303030] shadow-[0_1px_1px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#f5f5f5] cursor-pointer"
+          >
+            <Download className="size-3.5" />
+            Exportar
+          </button>
+
+          <Link
+            href="/admin/productos/nuevo"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-[#333333]"
+          >
+            <Plus className="size-3.5" />
+            Producto
+          </Link>
+        </div>
+      </div>
+
+      {/* Barra de métricas estilo Shopify */}
+      <div className="grid grid-cols-1 divide-y divide-[#ebebeb] rounded-xl border border-[#e3e3e3] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="px-4 py-3.5">
+          <p className="text-xs font-medium text-[#616161]">
+            Productos activos
           </p>
+          <p className="mt-1 text-lg font-semibold text-[#1a1a1a]">
+            {metrics.activeCount}{" "}
+            <span className="text-xs font-normal text-[#737373]">
+              de {products.length} totales
+            </span>
+          </p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-xs font-medium text-[#616161]">
+            Unidades en inventario
+          </p>
+          <p className="mt-1 text-lg font-semibold text-[#1a1a1a]">
+            {metrics.totalStock} en existencias
+          </p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-xs font-medium text-[#616161]">
+            Stock crítico o agotado (≤ 2)
+          </p>
+          <p className="mt-1 text-lg font-semibold text-[#b91c1c]">
+            {metrics.lowOrZeroCount} productos
+          </p>
+        </div>
+      </div>
 
-          <form action={createFormAction} className="mt-4 space-y-4">
-            <ActionFeedback state={createState} />
+      {/* Feedback de acciones masivas */}
+      {bulkFeedback.error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+        >
+          {bulkFeedback.error}
+        </div>
+      ) : null}
+      {bulkFeedback.success ? (
+        <div
+          role="status"
+          className="rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-2.5 text-xs text-[#166534]"
+        >
+          {bulkFeedback.success}
+        </div>
+      ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-ink">
-                  Nombre del producto *
-                </label>
-                <input
-                  name="name"
-                  type="text"
-                  required
-                  minLength={2}
-                  placeholder="Ej. Gloss Labial Berry Glow"
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
-                />
-              </div>
+      {/* Contenedor principal de tabla estilo Shopify */}
+      <div className="overflow-hidden rounded-xl border border-[#e3e3e3] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        {/* Filtros superiores */}
+        <div className="flex flex-col gap-2.5 border-b border-[#ebebeb] p-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                { id: "all", label: "Todos" },
+                { id: "active", label: "Activos" },
+                { id: "draft", label: "Borradores" },
+                { id: "archived", label: "Archivados" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  statusFilter === tab.id
+                    ? "bg-[#ebebeb] text-[#1a1a1a]"
+                    : "text-[#616161] hover:bg-[#f5f5f5]"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
 
-              <div>
-                <label className="block text-xs font-medium text-ink">
-                  Categoría
-                </label>
+            <select
+              aria-label="Filtrar por colección"
+              value={collectionFilter}
+              onChange={(e) => {
+                setCollectionFilter(e.target.value);
+                setPage(1);
+              }}
+              className="ml-1 h-8 rounded-lg border border-[#e3e3e3] bg-white px-2.5 text-xs text-[#303030] focus:outline-none focus:ring-2 focus:ring-[#1a1a1a]/15"
+            >
+              <option value="all">Todas las colecciones</option>
+              <option value="none">Sin colección</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="relative w-full lg:w-72">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#737373]"
+              strokeWidth={1.8}
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar y filtrar productos..."
+              aria-label="Buscar productos"
+              className="h-8 w-full rounded-lg border border-[#e3e3e3] bg-[#fafafa] pl-8 pr-3 text-xs text-[#1a1a1a] placeholder:text-[#737373] focus:border-[#1a1a1a] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Barra de acción masiva cuando hay filas seleccionadas */}
+        {selectedIds.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebebeb] bg-[#f7f7f7] px-4 py-2.5 text-xs">
+            <span className="font-semibold text-[#1a1a1a]">
+              {selectedIds.length}{" "}
+              {selectedIds.length === 1 ? "seleccionado" : "seleccionados"}
+            </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <select
-                  name="categoryId"
-                  defaultValue=""
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
+                  aria-label="Elegir colección para asignar"
+                  value={bulkCollectionId}
+                  onChange={(e) => setBulkCollectionId(e.target.value)}
+                  className="h-7 rounded-md border border-[#d4d4d4] bg-white px-2 text-xs text-[#1a1a1a]"
                 >
-                  <option value="">Sin categoría</option>
+                  <option value="">Sin colección</option>
                   {categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
-                      {cat.name}
+                      Mover a: {cat.name}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink">
-                  Precio base (S/) *
-                </label>
-                <input
-                  name="price"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  required
-                  placeholder="49.90"
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink">
-                  Estado inicial
-                </label>
-                <select
-                  name="status"
-                  defaultValue="active"
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
+                <button
+                  type="button"
+                  disabled={isBulkPending}
+                  onClick={handleBulkAssignCollection}
+                  className="h-7 rounded-md bg-[#1a1a1a] px-2.5 text-xs font-medium text-white hover:bg-[#333333] disabled:opacity-50 cursor-pointer"
                 >
-                  <option value="active">Activo (visible en tienda)</option>
-                  <option value="draft">Borrador</option>
-                  <option value="archived">Archivado</option>
-                </select>
+                  {isBulkPending ? "Aplicando..." : "Aplicar colección"}
+                </button>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-medium text-ink">
-                Descripción corta
-              </label>
-              <input
-                name="shortDescription"
-                type="text"
-                placeholder="Acabado brillante hidratante con ácido hialurónico"
-                className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
-              />
-            </div>
-
-            <div className="rounded-md border border-border/80 bg-nude/40 p-3">
-              <p className="mb-2 text-xs font-semibold text-wine">
-                Variante e inventario inicial
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                <div>
-                  <label className="block text-[11px] font-medium text-ink">
-                    Tono / variante
-                  </label>
-                  <input
-                    name="variantName"
-                    type="text"
-                    defaultValue="Estándar"
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-ink">
-                    SKU
-                  </label>
-                  <input
-                    name="sku"
-                    type="text"
-                    placeholder="TRD-001"
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-ink">
-                    Color (#hex)
-                  </label>
-                  <input
-                    name="shadeHex"
-                    type="text"
-                    placeholder="#C97B7D"
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-ink">
-                    Stock inicial *
-                  </label>
-                  <input
-                    name="stock"
-                    type="number"
-                    min={0}
-                    step={1}
-                    defaultValue={10}
-                    required
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2.5 text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  name="isFeatured"
-                  className="size-4 accent-wine"
-                />
-                Marcar como producto destacado
-              </label>
-
-              <Button type="submit" size="lg" disabled={isCreating} className="h-10 px-5">
-                {isCreating ? "Creando..." : "Crear producto"}
-              </Button>
-            </div>
-          </form>
-        </section>
-
-        <section
-          aria-labelledby="nueva-categoria-heading"
-          className="rounded-lg border border-border bg-white p-6 lg:col-span-4"
-        >
-          <h2
-            id="nueva-categoria-heading"
-            className="font-serif text-xl font-medium text-wine"
-          >
-            Categorías ({categories.length})
-          </h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Agrega nuevas categorías para organizar tus productos.
-          </p>
-
-          <form action={catFormAction} className="mt-4 space-y-3">
-            <ActionFeedback state={catState} />
-            <div>
-              <label className="block text-xs font-medium text-ink">
-                Nombre *
-              </label>
-              <input
-                name="name"
-                type="text"
-                required
-                minLength={2}
-                placeholder="Ej. Brochas"
-                className="mt-1 h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink">
-                Descripción
-              </label>
-              <input
-                name="description"
-                type="text"
-                placeholder="Descripción breve"
-                className="mt-1 h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
-              />
-            </div>
-            <Button type="submit" size="sm" disabled={isCreatingCat} className="h-9 w-full">
-              {isCreatingCat ? "Creando..." : "Agregar categoría"}
-            </Button>
-          </form>
-
-          <ul className="mt-5 space-y-1.5 border-t border-border/70 pt-4 text-xs">
-            {categories.map((cat) => (
-              <li
-                key={cat.id}
-                className="flex items-center justify-between rounded bg-nude/50 px-2.5 py-1.5"
+              <button
+                type="button"
+                disabled={isBulkPending}
+                onClick={() => handleBulkStatus("active")}
+                className="h-7 rounded-md border border-[#d4d4d4] bg-white px-2.5 text-xs font-medium text-[#303030] hover:bg-[#f0f0f0] cursor-pointer"
               >
-                <span className="font-medium text-ink">{cat.name}</span>
-                <span className="text-ink-muted">{cat.slug}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                Activar
+              </button>
+              <button
+                type="button"
+                disabled={isBulkPending}
+                onClick={() => handleBulkStatus("draft")}
+                className="h-7 rounded-md border border-[#d4d4d4] bg-white px-2.5 text-xs font-medium text-[#303030] hover:bg-[#f0f0f0] cursor-pointer"
+              >
+                Pasar a borrador
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="text-xs text-[#616161] hover:underline cursor-pointer"
+              >
+                Limpiar
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Tabla */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-[#ebebeb] bg-[#f7f7f7] text-[12px] font-medium text-[#616161]">
+              <tr>
+                <th className="w-10 px-4 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleSelectAllOnPage}
+                    aria-label="Seleccionar todos en esta página"
+                    className="size-3.5 rounded accent-[#1a1a1a] cursor-pointer"
+                  />
+                </th>
+                <th className="px-3 py-2.5">Producto</th>
+                <th className="px-3 py-2.5">Estado</th>
+                <th className="px-3 py-2.5">Inventario</th>
+                <th className="px-3 py-2.5">Colección</th>
+                <th className="px-3 py-2.5">Precio</th>
+                <th className="w-12 px-3 py-2.5 text-right">Ver</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f0f0f0]">
+              {pageItems.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-6 py-12 text-center text-sm text-[#616161]"
+                  >
+                    No se encontraron productos con los filtros actuales.
+                  </td>
+                </tr>
+              ) : (
+                pageItems.map((product) => {
+                  const isChecked = selectedIds.includes(product.id);
+                  const totalStock = product.variants.reduce(
+                    (sum, v) => sum + (v.is_active ? v.stock_quantity : 0),
+                    0
+                  );
+                  const variantCount = product.variants.length;
+                  const badge = STATUS_BADGE[product.status];
+                  const catSlug = product.category_id
+                    ? categorySlugById.get(product.category_id)
+                    : null;
+                  const thumbUrl = resolveProductImage(catSlug);
+
+                  return (
+                    <tr
+                      key={product.id}
+                      className={cn(
+                        "transition-colors hover:bg-[#fafafa]",
+                        isChecked && "bg-[#f5f5f5]"
+                      )}
+                    >
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(product.id)}
+                          aria-label={`Seleccionar ${product.name}`}
+                          className="size-3.5 rounded accent-[#1a1a1a] cursor-pointer"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-3">
+                          <Link
+                            href={`/admin/productos/${product.id}`}
+                            className="relative size-10 shrink-0 overflow-hidden rounded-md border border-[#e5e5e5] bg-[#f7f7f7]"
+                          >
+                            <Image
+                              src={thumbUrl}
+                              alt={product.name}
+                              fill
+                              sizes="40px"
+                              className="object-cover"
+                            />
+                          </Link>
+                          <Link
+                            href={`/admin/productos/${product.id}`}
+                            className="font-medium text-[#1a1a1a] hover:underline"
+                          >
+                            {product.name}
+                          </Link>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
+                            badge.className
+                          )}
+                        >
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={cn(
+                            totalStock <= 2
+                              ? "font-medium text-[#b91c1c]"
+                              : "text-[#303030]"
+                          )}
+                        >
+                          {totalStock} en existencias
+                        </span>
+                        {variantCount > 1 ? (
+                          <span className="text-[#616161]">
+                            {" "}
+                            para {variantCount} variantes
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2.5 text-[#4a4a4a]">
+                        {product.category_name ?? (
+                          <span className="text-[#999999]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 font-medium text-[#1a1a1a]">
+                        {formatPen(product.base_price_cents)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Link
+                          href={`/producto/${product.slug}`}
+                          target="_blank"
+                          title="Ver en tienda"
+                          aria-label={`Ver ${product.name} en la tienda`}
+                          className="inline-flex size-8 items-center justify-center rounded-md text-[#616161] hover:bg-[#ebebeb] hover:text-[#1a1a1a]"
+                        >
+                          <Eye className="size-4" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Paginación estilo Shopify (1-50) */}
+        {filteredProducts.length > 0 ? (
+          <div className="flex items-center justify-between border-t border-[#ebebeb] bg-[#fafafa] px-4 py-2.5 text-xs text-[#616161]">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-[#e3e3e3] bg-white px-2 py-1">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Página anterior"
+                className="inline-flex size-6 items-center justify-center rounded hover:bg-[#f3f3f3] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <span className="px-1.5 font-medium text-[#1a1a1a]">
+                {startIndex + 1}–
+                {Math.min(startIndex + PAGE_SIZE, filteredProducts.length)}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="Página siguiente"
+                className="inline-flex size-6 items-center justify-center rounded hover:bg-[#f3f3f3] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+            <span>
+              Mostrando {filteredProducts.length} productos · Página {safePage}{" "}
+              de {totalPages}
+            </span>
+          </div>
+        ) : null}
       </div>
 
-      <section
-        aria-labelledby="importar-csv-heading"
-        className="rounded-lg border border-border bg-white p-6"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-wine">
-              <FileSpreadsheet className="size-4" />
-            </span>
-            <div>
-              <h2
-                id="importar-csv-heading"
-                className="font-serif text-xl font-medium text-wine"
-              >
-                Importar productos y stock desde archivo .csv
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Columnas admitidas: <code>nombre</code>, <code>categoria</code>,{" "}
-                <code>precio</code>, <code>estado</code>, <code>destacado</code>,{" "}
-                <code>variante</code>, <code>sku</code>, <code>color_hex</code>,{" "}
-                <code>stock</code>, <code>descripcion_corta</code>. Acepta comas (
-                <code>,</code>) o punto y coma (<code>;</code>) de Excel.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleDownloadCsvTemplate}
-            className="shrink-0"
-          >
-            <Download className="size-3.5" />
-            Descargar plantilla .csv
-          </Button>
-        </div>
-
-        <form
-          action={csvFormAction}
-          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center"
+      {/* Modal Importar CSV */}
+      {importModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Importar productos desde CSV"
         >
-          <input
-            name="file"
-            type="file"
-            accept=".csv,text/csv"
-            required
-            aria-label="Seleccionar archivo CSV de productos"
-            className="block w-full rounded-md border border-input bg-nude/30 px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-blush file:px-3 file:py-1 file:text-xs file:font-medium file:text-wine hover:file:bg-blush-deep"
+          <button
+            type="button"
+            aria-label="Cerrar modal"
+            onClick={() => setImportModalOpen(false)}
+            className="fixed inset-0 bg-black/40 cursor-pointer"
           />
 
-          <Button
-            type="submit"
-            size="lg"
-            disabled={isImportingCsv}
-            className="h-10 shrink-0 px-5"
-          >
-            <Upload className="size-4" />
-            {isImportingCsv ? "Importando..." : "Importar CSV"}
-          </Button>
-        </form>
+          <div className="relative z-10 w-full max-w-lg rounded-xl border border-[#e3e3e3] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#ebebeb] pb-3">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="size-4 text-[#1a1a1a]" />
+                <h2 className="text-base font-semibold text-[#1a1a1a]">
+                  Importar productos desde CSV
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                aria-label="Cerrar"
+                className="inline-flex size-8 items-center justify-center rounded-md text-[#616161] hover:bg-[#f3f3f3] cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
 
-        <div className="mt-3">
-          <ActionFeedback state={csvState} />
-        </div>
-      </section>
+            <p className="mt-3 text-xs leading-relaxed text-[#616161]">
+              Sube un archivo <code>.csv</code> con columnas como{" "}
+              <code>CATEGORÍA</code>, <code>PRODUCTO</code>,{" "}
+              <code>PRECIO (S/)</code> y <code>STOCK</code> (o descarga nuestra
+              plantilla de ejemplo).
+            </p>
 
-      <section aria-labelledby="lista-productos-heading" className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="lista-productos-heading"
-              className="font-serif text-2xl font-medium text-wine"
-            >
-              Catálogo e inventario ({filteredProducts.length})
-            </h2>
-          </div>
-
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, slug o categoría..."
-            aria-label="Buscar productos"
-            className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm sm:w-72"
-          />
-        </div>
-
-        {filteredProducts.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-white p-10 text-center text-sm text-ink-muted">
-            No hay productos registrados todavía. Usa el formulario superior para
-            crear el primero.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredProducts.map((product) => (
-              <ProductCardEditor
-                key={product.id}
-                product={product}
-                categories={categories}
+            <form action={csvFormAction} className="mt-4 space-y-4">
+              <input
+                name="file"
+                type="file"
+                accept=".csv,text/csv"
+                required
+                className="block w-full rounded-lg border border-dashed border-[#c9c9c9] bg-[#fafafa] p-4 text-xs text-[#303030] file:mr-3 file:rounded-md file:border-0 file:bg-[#1a1a1a] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white cursor-pointer"
               />
-            ))}
+
+              {csvState.error ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {csvState.error}
+                </p>
+              ) : null}
+              {csvState.success ? (
+                <p
+                  role="status"
+                  className="rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2 text-xs text-[#166534]"
+                >
+                  {csvState.success}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ebebeb] pt-4">
+                <button
+                  type="button"
+                  onClick={handleDownloadCsvTemplate}
+                  className="inline-flex h-8 items-center gap-1.5 text-xs font-medium text-wine hover:underline cursor-pointer"
+                >
+                  <Download className="size-3.5" />
+                  Descargar plantilla .csv
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setImportModalOpen(false)}
+                    className="h-8 rounded-lg border border-[#d4d4d4] bg-white px-3 text-xs font-medium text-[#303030] hover:bg-[#f5f5f5] cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isImportingCsv}
+                    className="h-8 rounded-lg bg-[#1a1a1a] px-4 text-xs font-medium text-white hover:bg-[#333333] disabled:opacity-50 cursor-pointer"
+                  >
+                    {isImportingCsv ? "Importando..." : "Importar CSV"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
-        )}
-      </section>
+        </div>
+      ) : null}
     </div>
   );
 }

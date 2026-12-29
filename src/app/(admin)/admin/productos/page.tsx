@@ -6,7 +6,7 @@ import { getAdminCatalogData } from "@/features/admin/queries";
 import { requireAdmin } from "@/features/auth/guards";
 
 export const metadata: Metadata = {
-  title: "Productos y stock",
+  title: "Productos",
 };
 
 async function AdminProductsContent() {
@@ -15,18 +15,6 @@ async function AdminProductsContent() {
 
   return (
     <AdminShell activeSection="productos" adminEmail={admin.email}>
-      <div className="mb-6 border-b border-border pb-5">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-rose">
-          Catálogo e inventario
-        </p>
-        <h1 className="mt-1 font-serif text-3xl font-medium text-wine">
-          Productos y stock
-        </h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Crea, edita y elimina productos, tonos/variantes y existencias en tiempo real.
-        </p>
-      </div>
-
       <ProductsManager categories={categories} products={products} />
     </AdminShell>
   );
@@ -36,8 +24,8 @@ export default function AdminProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-[1280px] px-4 py-12 sm:px-6 lg:px-10">
-          <div className="h-72 animate-pulse rounded-lg bg-nude" />
+        <div className="mx-auto w-full max-w-[1380px] px-6 py-10">
+          <div className="h-96 animate-pulse rounded-xl bg-white" />
         </div>
       }
     >
