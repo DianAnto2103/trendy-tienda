@@ -62,6 +62,7 @@ function revalidateAdminCatalog() {
   revalidatePath("/admin");
   revalidatePath("/admin/productos");
   revalidatePath("/maquillaje");
+  revalidatePath("/catalogo");
 }
 
 export async function createCategoryAction(

@@ -7,6 +7,7 @@ import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { MobileDrawer } from "@/components/layout/mobile-drawer";
 import { SearchPanel } from "@/components/layout/search-panel";
 import { BagPreviewDrawer } from "@/components/layout/bag-preview-drawer";
+import { useCart } from "@/features/cart/cart-context";
 import type { NavItem, SocialLink } from "@/types/home";
 
 interface SiteHeaderProps {
@@ -28,8 +29,14 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isBagOpen, setIsBagOpen] = useState(false);
+  const [localBagOpen, setLocalBagOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const cart = useCart();
+
+  const isBagOpen = cart ? cart.isBagOpen : localBagOpen;
+  const openBag = () => (cart ? cart.openBag() : setLocalBagOpen(true));
+  const closeBag = () => (cart ? cart.closeBag() : setLocalBagOpen(false));
+  const bagCount = cart?.totalItems ?? 0;
 
   const toggleSearch = () => {
     setIsSearchOpen((prev) => !prev);
@@ -91,9 +98,9 @@ export function SiteHeader({
               type="button"
               onClick={() => {
                 setIsSearchOpen(false);
-                setIsBagOpen(true);
+                openBag();
               }}
-              aria-label="Abrir bolsa de compras (0 productos)"
+              aria-label={`Abrir bolsa de compras (${bagCount} productos)`}
               className="relative inline-flex size-9 sm:size-10 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
             >
               <ShoppingBag className="size-[19px]" strokeWidth={1.6} />
@@ -101,7 +108,7 @@ export function SiteHeader({
                 aria-hidden="true"
                 className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-blush-deep text-[0.62rem] font-semibold leading-none text-wine"
               >
-                0
+                {bagCount}
               </span>
             </button>
           </div>
@@ -143,7 +150,7 @@ export function SiteHeader({
 
       <BagPreviewDrawer
         isOpen={isBagOpen}
-        onClose={() => setIsBagOpen(false)}
+        onClose={closeBag}
         categoriesHref={categoriesHref}
       />
     </>

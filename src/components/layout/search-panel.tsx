@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 
 interface SearchPanelProps {
@@ -14,6 +15,7 @@ export function SearchPanel({
   onClose,
   suggestions,
 }: SearchPanelProps) {
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -30,16 +32,19 @@ export function SearchPanel({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = query.trim();
+  const navigateToSearch = (term: string) => {
+    const trimmed = term.trim();
     if (!trimmed) {
       setFeedback("Escribe un término para buscar en el catálogo.");
       return;
     }
-    setFeedback(
-      `La búsqueda real para “${trimmed}” se habilitará al conectar el catálogo.`
-    );
+    onClose();
+    router.push(`/catalogo?q=${encodeURIComponent(trimmed)}`);
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    navigateToSearch(query);
   };
 
   return (
@@ -86,12 +91,7 @@ export function SearchPanel({
             <button
               key={term}
               type="button"
-              onClick={() => {
-                setQuery(term);
-                setFeedback(
-                  `La búsqueda real para “${term}” se habilitará al conectar el catálogo.`
-                );
-              }}
+              onClick={() => navigateToSearch(term)}
               className="rounded-full bg-blush px-3 py-1 text-xs font-medium text-wine transition-colors hover:bg-blush-deep cursor-pointer"
             >
               {term}

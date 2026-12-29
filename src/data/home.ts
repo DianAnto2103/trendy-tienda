@@ -39,22 +39,19 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
   {
     id: "catalogo",
     label: "Catálogo",
-    href: "#categorias",
-    isUpcoming: true,
+    href: "/catalogo",
   },
   {
     id: "best-sellers",
     label: "Best Sellers",
-    href: "#campana",
-    isUpcoming: true,
+    href: "/catalogo?orden=featured",
   },
   {
     id: "nuevos",
     label: "Nuevos productos",
-    href: "#campana",
-    isUpcoming: true,
+    href: "/catalogo?orden=newest",
   },
-  { id: "sets", label: "Sets", href: "#categorias" },
+  { id: "sets", label: "Sets", href: "/catalogo?categoria=sets" },
   {
     id: "sale",
     label: "Sale",
@@ -81,22 +78,19 @@ export const ENTRY_NAV_ITEMS: NavItem[] = [
   {
     id: "catalogo",
     label: "Catálogo",
-    href: "/maquillaje#categorias",
-    isUpcoming: true,
+    href: "/catalogo",
   },
   {
     id: "best-sellers",
     label: "Best Sellers",
-    href: "/maquillaje#campana",
-    isUpcoming: true,
+    href: "/catalogo?orden=featured",
   },
   {
     id: "nuevos",
     label: "Nuevos productos",
-    href: "/maquillaje#campana",
-    isUpcoming: true,
+    href: "/catalogo?orden=newest",
   },
-  { id: "sets", label: "Sets", href: "/maquillaje#categorias" },
+  { id: "sets", label: "Sets", href: "/catalogo?categoria=sets" },
   {
     id: "sale",
     label: "Sale",
@@ -189,8 +183,8 @@ export const PROMO_CAMPAIGN: PromoCampaign = {
   title: "Tu ritual beauty, elevado a otro nivel",
   description:
     "Texturas aterciopeladas, tonos versátiles y fórmulas de alto brillo pensadas para acompañarte en cada ocasión.",
-  ctaLabel: "Explorar categorías",
-  ctaHref: "#categorias",
+  ctaLabel: "Explorar catálogo",
+  ctaHref: "/catalogo",
   imageSrc: "/images/campaigns/beauty-essentials.jpg",
   imageAlt:
     "Cosméticos elegantes de Trendy en tonos rosa suave, nude y vino sobre pedestal claro",
@@ -204,7 +198,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Glosses, tintas y labiales",
     imageSrc: "/images/categories/labios.jpg",
     imageAlt: "Gloss labial en tono rosa berry sobre fondo nude suave",
-    href: "#categorias",
+    href: "/catalogo?categoria=labios",
   },
   {
     id: "rostro",
@@ -213,7 +207,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Bases, correctores y rubores",
     imageSrc: "/images/categories/rostro.jpg",
     imageAlt: "Corrector y base líquida en tono nude sobre fondo suave",
-    href: "#categorias",
+    href: "/catalogo?categoria=rostro",
   },
   {
     id: "ojos",
@@ -222,7 +216,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Máscaras, rizador y definición",
     imageSrc: "/images/categories/ojos.jpg",
     imageAlt: "Rizador de pestañas y máscara minimalista sobre fondo neutro",
-    href: "#categorias",
+    href: "/catalogo?categoria=ojos",
   },
   {
     id: "sets",
@@ -231,7 +225,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Combos curados y regalos",
     imageSrc: "/images/categories/sets.jpg",
     imageAlt: "Caja de regalo rosa pastel con set de maquillaje Trendy",
-    href: "#categorias",
+    href: "/catalogo?categoria=sets",
   },
   {
     id: "accesorios",
@@ -240,7 +234,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Brochas, esponjas y herramientas",
     imageSrc: "/images/categories/accesorios.jpg",
     imageAlt: "Set de brochas minimalistas y esponja rosa suave",
-    href: "#categorias",
+    href: "/catalogo?categoria=accesorios",
   },
   {
     id: "cuidado",
@@ -249,7 +243,7 @@ export const CATEGORIES: CategoryItem[] = [
     description: "Sérums e hidratación diaria",
     imageSrc: "/images/categories/cuidado.jpg",
     imageAlt: "Sérum facial en frasco esmerilado y crema minimalista",
-    href: "#categorias",
+    href: "/catalogo?categoria=cuidado",
   },
 ];
 
