@@ -2,124 +2,79 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import { SocialLinks } from "@/components/layout/social-links";
 import { cn } from "@/lib/utils";
 import type { NavItem, SocialLink } from "@/types/home";
 
 interface MobileDrawerProps {
-  isOpen: boolean;
   onClose: () => void;
   navItems: NavItem[];
   socialLinks: SocialLink[];
-  onSelectUpcoming?: (label: string) => void;
 }
 
-export function MobileDrawer({
-  isOpen,
-  onClose,
-  navItems,
-  socialLinks,
-  onSelectUpcoming,
-}: MobileDrawerProps) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+export function MobileDrawer({ onClose, navItems, socialLinks }: MobileDrawerProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    const previousOverflow = document.body.style.overflow;
+    const dialog = dialogRef.current;
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-    closeButtonRef.current?.focus();
-
+    dialog?.showModal();
     return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      dialog?.close();
+      document.body.style.overflow = overflow;
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, []);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label="Menú principal"
+      onCancel={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className="m-0 h-dvh max-h-none w-[min(90vw,390px)] max-w-none bg-white p-0 text-ink backdrop:bg-ink/35 backdrop:backdrop-blur-[2px] animate-drawer-left"
     >
-      {/* Fondo superpuesto */}
-      <button
-        type="button"
-        aria-label="Cerrar menú"
-        onClick={onClose}
-        className="fixed inset-0 bg-[#2b151b]/35 backdrop-blur-[1px] animate-overlay-in cursor-pointer"
-      />
-
-      {/* Panel lateral */}
-      <aside className="relative z-10 flex h-full w-[min(86vw,340px)] flex-col bg-white border-r border-border animate-drawer-left">
-        <div className="flex h-16 items-center justify-between border-b border-border px-5">
-          <span className="font-serif text-xl font-semibold tracking-[-0.02em] text-wine">
-            Trendy
-          </span>
+      <div className="flex h-full flex-col">
+        <div className="flex min-h-16 items-center justify-between border-b border-border bg-blush px-6 text-wine">
+          <span className="text-xs font-semibold uppercase tracking-[.16em]">Menú</span>
           <button
-            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Cerrar menú"
-            className="inline-flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-blush hover:text-wine focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="-mr-2 inline-flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-blush-deep"
           >
-            <X className="size-5" strokeWidth={1.6} />
+            <X className="size-5" strokeWidth={1.5} />
           </button>
         </div>
-
-        <nav
-          aria-label="Navegación principal"
-          className="flex-1 overflow-y-auto px-5 py-6"
-        >
-          <ul className="flex flex-col">
-            {navItems.map((item) => (
-              <li
-                key={item.id}
-                className="border-b border-border/60 last:border-b-0"
-              >
-                <Link
-                  href={item.href}
-                  onClick={() => {
-                    onClose();
-                    if (item.isUpcoming && onSelectUpcoming) {
-                      onSelectUpcoming(item.label);
-                    }
-                  }}
-                  className={cn(
-                    "flex items-center justify-between py-3.5 text-[0.98rem] font-normal tracking-[0.01em] transition-colors hover:text-wine focus-visible:outline-none focus-visible:text-wine",
-                    item.accent
-                      ? "font-medium text-wine"
-                      : "text-foreground"
-                  )}
-                >
-                  <span>{item.label}</span>
-                  {item.badge ? (
-                    <span className="rounded-full bg-blush px-2.5 py-0.5 text-[0.68rem] font-medium uppercase tracking-[0.06em] text-wine">
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            ))}
+        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-6 py-3">
+          <ul>
+            {navItems.map((item) => {
+              const isStore = item.id === "collection" || item.id === "store";
+              return (
+                <li key={item.id} className="border-b border-border/60 last:border-b-0">
+                  <Link
+                    href={item.href}
+                    onClick={onClose}
+                    className={cn(
+                      "group flex min-h-12 items-center justify-between gap-3 py-2 transition-colors hover:text-wine",
+                      isStore && "py-4 font-serif text-2xl font-medium tracking-tight text-wine",
+                      item.accent && "font-semibold text-wine"
+                    )}
+                  >
+                    {item.label}
+                    {isStore ? <ArrowUpRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.35} /> : null}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
-
-        <div className="flex items-center justify-between border-t border-border bg-blush px-5 py-4">
+        <div className="flex items-center justify-between border-t border-border px-6 py-4 text-sm text-wine">
+          <Link href="/" onClick={onClose} className="underline-offset-4 hover:underline">Volver al inicio</Link>
           <SocialLinks links={socialLinks} iconClassName="size-[18px]" />
-          <span className="text-xs text-ink-muted">Vista previa</span>
         </div>
-      </aside>
-    </div>
+      </div>
+    </dialog>
   );
 }

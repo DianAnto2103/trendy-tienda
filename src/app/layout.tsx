@@ -20,11 +20,11 @@ const playfairDisplay = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "Trendy — Maquillaje y productos de belleza",
+    default: "Trendy Collection y Trendy Store",
     template: "%s | Trendy",
   },
   description:
-    "Descubre maquillaje, cuidado facial, sets y accesorios seleccionados para elevar tu rutina diaria con elegancia.",
+    "Explora maquillaje, fragancias y sets en Trendy Collection, o descubre calzado, juguetes y cuidado personal en Trendy Store.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,9 +1,11 @@
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { getPublicCatalog } from "@/features/catalog/queries";
 
 export async function FeaturedProductsStrip() {
+  if (!isSupabaseConfigured()) return null;
   const products = await getPublicCatalog({ limit: 8 });
 
   if (products.length === 0) {

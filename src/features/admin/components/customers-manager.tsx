@@ -70,7 +70,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
                 <th className="px-4 py-3">Teléfono</th>
                 <th className="px-4 py-3">Rol</th>
                 <th className="px-4 py-3">Pedidos</th>
-                <th className="px-4 py-3">Total comprado</th>
+                <th className="px-4 py-3">Total pagado</th>
                 <th className="px-4 py-3">Registro</th>
               </tr>
             </thead>

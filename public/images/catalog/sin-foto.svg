@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <title>Foto no disponible</title>
+  <g fill="none" stroke="#92747a" stroke-width="3" stroke-linejoin="round">
+    <path d="M167 165h66l5 67h-76z"/>
+    <path d="M184 177v-23a16 16 0 0 1 32 0v23"/>
+  </g>
+  <text x="200" y="266" text-anchor="middle" fill="#70565c" font-size="16" font-family="sans-serif">Foto no disponible</text>
+</svg>

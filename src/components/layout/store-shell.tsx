@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -11,16 +12,15 @@ import {
   ENTRY_NAV_ITEMS,
   FOOTER_COLUMNS,
   FOOTER_LEGAL_LINKS,
-  NEWSLETTER_CONFIG,
   SEARCH_SUGGESTIONS,
   SOCIAL_LINKS,
 } from "@/data/home";
 
-export function StoreShell({ children }: { children: ReactNode }) {
+export function StoreShell({ children, entry = false }: { children: ReactNode; entry?: boolean }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <AnnouncementBar
-        config={ANNOUNCEMENT_CONFIG}
+        config={isSupabaseConfigured() ? ANNOUNCEMENT_CONFIG : { message: "Vista previa · Compras y promociones simuladas" }}
         socialLinks={SOCIAL_LINKS}
       />
 
@@ -28,7 +28,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
         navItems={ENTRY_NAV_ITEMS}
         socialLinks={SOCIAL_LINKS}
         searchSuggestions={SEARCH_SUGGESTIONS}
-        homeHref="/maquillaje"
+        homeHref="/"
         categoriesHref="/catalogo"
         accountSlot={
           <Suspense fallback={<AccountNavFallback />}>
@@ -39,12 +39,13 @@ export function StoreShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <SiteFooter
-        columns={FOOTER_COLUMNS}
-        newsletter={NEWSLETTER_CONFIG}
-        socialLinks={SOCIAL_LINKS}
-        legalLinks={FOOTER_LEGAL_LINKS}
-      />
+      {!entry ? (
+        <SiteFooter
+          columns={FOOTER_COLUMNS}
+          socialLinks={SOCIAL_LINKS}
+          legalLinks={FOOTER_LEGAL_LINKS}
+        />
+      ) : null}
     </div>
   );
 }

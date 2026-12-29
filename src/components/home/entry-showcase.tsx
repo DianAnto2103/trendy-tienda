@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,28 +11,12 @@ interface EntryShowcaseProps {
   banners: [HeroBannerItem, HeroBannerItem];
 }
 
-interface BannerRect {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-interface ExpansionState {
-  href: string;
-  rect: BannerRect;
-  expanded: boolean;
-}
-
-const TRANSITION_DURATION_MS = 580;
+const TRANSITION_DURATION_MS = 380;
 
 export function EntryShowcase({ banners }: EntryShowcaseProps) {
   const router = useRouter();
-  const primarySlotRef = useRef<HTMLDivElement>(null);
-
-  const [expansion, setExpansion] = useState<ExpansionState | null>(null);
-  const isTransitioning = expansion !== null;
-  const targetHref = expansion?.href ?? null;
+  const [targetHref, setTargetHref] = useState<string | null>(null);
+  const isTransitioning = targetHref !== null;
 
   useEffect(() => {
     const primaryHref = banners[0].href;
@@ -42,39 +26,29 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
 
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        setExpansion(null);
+        setTargetHref(null);
       }
     };
 
     window.addEventListener("pageshow", handlePageShow);
-    return () => window.removeEventListener("pageshow", handlePageShow);
+
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      // En Next.js 16 (cacheComponents / <Activity>), al salir de `/` se limpian los efectos;
+      // restablecer el estado asegura que al pulsar "Atrás" la portada reaparezca limpia.
+      setTargetHref(null);
+    };
   }, [banners, router]);
 
   useEffect(() => {
-    if (!isTransitioning || !targetHref) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    // Doble rAF garantiza que el navegador pinte la posición inicial exacta antes de expandir.
-    let nestedRafId: number | null = null;
-    const rafId = requestAnimationFrame(() => {
-      nestedRafId = requestAnimationFrame(() => {
-        setExpansion((prev) => (prev ? { ...prev, expanded: true } : prev));
-      });
-    });
+    if (!targetHref) return;
 
     const timerId = setTimeout(() => {
       router.push(targetHref, { scroll: true });
     }, TRANSITION_DURATION_MS);
 
-    return () => {
-      cancelAnimationFrame(rafId);
-      if (nestedRafId !== null) cancelAnimationFrame(nestedRafId);
-      clearTimeout(timerId);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isTransitioning, targetHref, router]);
+    return () => clearTimeout(timerId);
+  }, [targetHref, router]);
 
   const handlePrimaryClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
@@ -100,22 +74,12 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
-    if (prefersReducedMotion || !primarySlotRef.current) {
+    if (prefersReducedMotion) {
       router.push(banner.href, { scroll: true });
       return;
     }
 
-    const domRect = primarySlotRef.current.getBoundingClientRect();
-    setExpansion({
-      href: banner.href,
-      rect: {
-        top: domRect.top,
-        left: domRect.left,
-        width: domRect.width,
-        height: domRect.height,
-      },
-      expanded: false,
-    });
+    setTargetHref(banner.href);
   };
 
   return (
@@ -130,74 +94,43 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
         </h1>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-5">
-          {banners.map((banner, index) => {
+          {banners.map((banner) => {
             const isPrimaryInteractive = !banner.disabled && Boolean(banner.href);
 
             if (isPrimaryInteractive && banner.href) {
-              const expandedStyle =
-                expansion !== null
-                  ? expansion.expanded
-                    ? {
-                        top: 0,
-                        left: 0,
-                        width: "100vw",
-                        height: "100dvh",
-                      }
-                    : {
-                        top: expansion.rect.top,
-                        left: expansion.rect.left,
-                        width: expansion.rect.width,
-                        height: expansion.rect.height,
-                      }
-                  : undefined;
-
               return (
-                <div
+                <Link
                   key={banner.id}
-                  ref={index === 0 ? primarySlotRef : undefined}
-                  className="relative aspect-square w-full"
+                  href={banner.href}
+                  onClick={(event) => handlePrimaryClick(event, banner)}
+                  aria-label={banner.alt}
+                  className={cn(
+                    "group relative block aspect-square w-full cursor-pointer overflow-hidden transition-[transform,opacity,box-shadow] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    banner.backgroundClassName,
+                    isTransitioning
+                      ? "pointer-events-none scale-[1.03] opacity-0 will-change-[transform,opacity]"
+                      : "hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(109,33,54,0.38)]"
+                  )}
                 >
-                  {/*
-                    Se expande el mismo nodo <Link>/<Image> ya decodificado en memoria
-                    para mantener la fotografía 100% visible, sin recargas ni destellos blancos.
-                  */}
-                  <Link
-                    href={banner.href}
-                    onClick={(event) => handlePrimaryClick(event, banner)}
-                    aria-label={banner.alt}
-                    style={expandedStyle}
+                  <Image
+                    src={banner.src}
+                    alt={banner.alt}
+                    fill
+                    loading="eager"
+                    fetchPriority="high"
+                    sizes="(max-width: 767px) 100vw, 50vw"
                     className={cn(
-                      "group block cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                      banner.backgroundClassName,
-                      isTransitioning
-                        ? "pointer-events-none fixed z-50 transition-[top,left,width,height] duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[top,left,width,height]"
-                        : "absolute inset-0 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(109,33,54,0.38)]"
+                      "object-cover transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                      banner.trimWhiteBorder
+                        ? isTransitioning
+                          ? "scale-[1.11]"
+                          : "scale-[1.06] group-hover:scale-[1.09]"
+                        : isTransitioning
+                          ? "scale-[1.05]"
+                          : "group-hover:scale-[1.03]"
                     )}
-                  >
-                    <Image
-                      src={banner.src}
-                      alt={banner.alt}
-                      fill
-                      loading="eager"
-                      fetchPriority="high"
-                      sizes="(max-width: 767px) 100vw, 50vw"
-                      className={cn(
-                        "object-cover transition-transform duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                        banner.trimWhiteBorder
-                          ? isTransitioning
-                            ? expansion.expanded
-                              ? "scale-[1.09]"
-                              : "scale-[1.06]"
-                            : "scale-[1.06] group-hover:scale-[1.095]"
-                          : isTransitioning
-                            ? expansion.expanded
-                              ? "scale-[1.03]"
-                              : "scale-100"
-                            : "group-hover:scale-[1.035]"
-                      )}
-                    />
-                  </Link>
-                </div>
+                  />
+                </Link>
               );
             }
 
@@ -206,10 +139,10 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
                 key={banner.id}
                 aria-disabled="true"
                 className={cn(
-                  "group relative block aspect-square w-full overflow-hidden transition-[transform,box-shadow,opacity] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  "group relative block aspect-square w-full overflow-hidden transition-[transform,opacity,box-shadow] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                   banner.backgroundClassName,
                   isTransitioning
-                    ? "pointer-events-none scale-[0.98] opacity-0"
+                    ? "pointer-events-none scale-[0.985] opacity-0"
                     : "hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-22px_rgba(20,20,20,0.35)]"
                 )}
               >
@@ -220,7 +153,7 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
                   loading="eager"
                   sizes="(max-width: 767px) 100vw, 50vw"
                   className={cn(
-                    "object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    "object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                     banner.trimWhiteBorder
                       ? "scale-[1.06] group-hover:scale-[1.075]"
                       : "group-hover:scale-[1.015]"

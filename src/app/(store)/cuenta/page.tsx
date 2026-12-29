@@ -52,23 +52,25 @@ async function AccountContent({
   const supabase = await createSupabaseServerClient();
 
   // Consulta protegida en doble capa: filtro explícito por auth.userId + RLS (user_id = auth.uid())
-  const { data: ordersData } = await supabase
+  const { data: ordersData, error: ordersError } = await supabase
     .from("orders")
     .select("*")
     .eq("user_id", auth.userId)
     .order("created_at", { ascending: false });
 
-  const orders: OrderRow[] = ordersData ?? [];
+  if (ordersError) throw new Error("No se pudieron consultar tus pedidos.");
+  const orders: OrderRow[] = ordersData;
   const orderIds = orders.map((order) => order.id);
 
   let itemsByOrderId = new Map<string, OrderItemRow[]>();
   if (orderIds.length > 0) {
-    const { data: itemsData } = await supabase
+    const { data: itemsData, error: itemsError } = await supabase
       .from("order_items")
       .select("*")
       .in("order_id", orderIds);
 
-    itemsByOrderId = (itemsData ?? []).reduce((acc, item) => {
+    if (itemsError) throw new Error("No se pudo cargar el detalle de tus pedidos.");
+    itemsByOrderId = itemsData.reduce((acc, item) => {
       const list = acc.get(item.order_id) ?? [];
       list.push(item);
       acc.set(item.order_id, list);

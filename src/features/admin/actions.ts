@@ -1,5 +1,12 @@
 "use server";
 
+import { redirect } from "next/navigation";
+import {
+  MAX_CSV_BYTES,
+  parseProductCsv,
+  ProductCsvError,
+  slugify,
+} from "@/features/admin/product-csv";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAction } from "@/features/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -30,14 +37,17 @@ const VALID_PAYMENT_STATUSES: PaymentStatus[] = [
   "refunded",
 ];
 
-function slugify(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+function catalogWriteError(error: { code: string; message: string }): string {
+  if (error.code === "PGRST202" || error.code === "42883") {
+    return "Falta aplicar la migración 202612290004 del catálogo en Supabase.";
+  }
+  if (error.code === "23505" || error.message === "sku_conflict") {
+    return "El SKU o el identificador del producto ya está en uso. Revisa los datos.";
+  }
+  if (["product_mismatch", "variant_mismatch", "ambiguous_variant", "ambiguous_category"].includes(error.message)) {
+    return "No se pudo identificar el producto, la colección o el tono de forma inequívoca. Exporta el catálogo actualizado.";
+  }
+  return "No se pudo confirmar el guardado. Revisa el catálogo antes de reintentar.";
 }
 
 function parsePriceToCents(raw: FormDataEntryValue | null): number | null {
@@ -65,6 +75,7 @@ function revalidateAdminCatalog() {
   revalidatePath("/admin/inventario");
   revalidatePath("/maquillaje");
   revalidatePath("/catalogo");
+  revalidatePath("/producto/[slug]", "page");
 }
 
 export async function createCategoryAction(
@@ -126,7 +137,10 @@ export async function createProductAction(
     String(formData.get("variantName") ?? "").trim() || "Estándar";
   const initialSku = String(formData.get("sku") ?? "").trim() || null;
   const initialShadeHex = String(formData.get("shadeHex") ?? "").trim() || null;
-  const initialStock = parseNonNegativeInt(formData.get("stock")) ?? 0;
+  const initialStock = parseNonNegativeInt(formData.get("stock"));
+  if (initialStock === null) {
+    return { error: "El stock debe ser un entero mayor o igual a 0." };
+  }
 
   if (name.length < 2) {
     return { error: "El nombre del producto debe tener al menos 2 caracteres." };
@@ -151,9 +165,9 @@ export async function createProductAction(
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: createdProduct, error: productError } = await supabase
-    .from("products")
-    .insert({
+  const { error } = await supabase.rpc("save_catalog_product", {
+    p_create_only: true,
+    p_product: {
       name,
       slug,
       category_id: categoryId || null,
@@ -163,35 +177,15 @@ export async function createProductAction(
       compare_at_price_cents: compareAtCents,
       status,
       is_featured: isFeatured,
-    })
-    .select("id")
-    .single();
-
-  if (productError || !createdProduct) {
-    if (productError?.code === "23505") {
-      return { error: "Ya existe un producto con ese slug." };
-    }
-    return { error: "No se pudo crear el producto." };
-  }
-
-  const { error: variantError } = await supabase
-    .from("product_variants")
-    .insert({
-      product_id: createdProduct.id,
+    },
+    p_variants: [{
       name: initialVariantName,
       sku: initialSku,
       shade_hex: initialShadeHex,
-      price_cents: null,
       stock_quantity: initialStock,
-      is_active: true,
-    });
-
-  if (variantError) {
-    return {
-      error:
-        "Producto creado, pero hubo un error al crear su variante inicial (verifica que el SKU no esté repetido).",
-    };
-  }
+    }],
+  });
+  if (error) return { error: catalogWriteError(error) };
 
   revalidateAdminCatalog();
   return { success: `Producto "${name}" creado correctamente.` };
@@ -243,7 +237,9 @@ export async function updateProductAction(
       status,
       is_featured: isFeatured,
     })
-    .eq("id", productId);
+    .eq("id", productId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo actualizar el producto." };
@@ -269,14 +265,16 @@ export async function deleteProductAction(
   const { error } = await supabase
     .from("products")
     .delete()
-    .eq("id", productId);
+    .eq("id", productId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo eliminar el producto." };
   }
 
   revalidateAdminCatalog();
-  return { success: "Producto eliminado." };
+  redirect("/admin/productos");
 }
 
 export async function createVariantAction(
@@ -339,7 +337,13 @@ export async function updateVariantStockAction(
   const variantId = String(formData.get("variantId") ?? "").trim();
   const stockQuantity = parseNonNegativeInt(formData.get("stock"));
   const priceCents = parsePriceToCents(formData.get("price"));
-  const isActive = formData.get("isActive") === "true";
+  const active = formData.get("isActive");
+  if (active !== null && active !== "true" && active !== "false") {
+    return { error: "Estado de variante inválido." };
+  }
+  if (formData.get("price") && priceCents === null) {
+    return { error: "Revisa el precio de la variante." };
+  }
 
   if (!variantId) {
     return { error: "Variante inválida." };
@@ -354,10 +358,12 @@ export async function updateVariantStockAction(
     .from("product_variants")
     .update({
       stock_quantity: stockQuantity,
-      price_cents: priceCents,
-      is_active: isActive,
+      ...(formData.has("price") ? { price_cents: priceCents } : {}),
+      ...(active !== null ? { is_active: active === "true" } : {}),
     })
-    .eq("id", variantId);
+    .eq("id", variantId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo actualizar el stock de la variante." };
@@ -383,7 +389,9 @@ export async function deleteVariantAction(
   const { error } = await supabase
     .from("product_variants")
     .delete()
-    .eq("id", variantId);
+    .eq("id", variantId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo eliminar la variante." };
@@ -427,7 +435,9 @@ export async function updateOrderStatusAction(
       payment_status: paymentStatus,
       notes: notes || null,
     })
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo actualizar el pedido." };
@@ -435,87 +445,9 @@ export async function updateOrderStatusAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/clientes");
   revalidatePath("/cuenta");
   return { success: "Estado del pedido actualizado." };
-}
-
-function parseCsvLine(line: string, delimiter: "," | ";"): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === delimiter && !inQuotes) {
-      cells.push(current.trim());
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current.trim());
-  return cells;
-}
-
-function parseCsvContent(rawText: string): {
-  headers: string[];
-  rows: Array<{ lineNumber: number; values: Record<string, string> }>;
-} {
-  const cleanText = rawText.replace(/^\uFEFF/, "");
-  const rawLines = cleanText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-
-  if (rawLines.length < 2) {
-    return { headers: [], rows: [] };
-  }
-
-  const headerLine = rawLines[0];
-  const commaCount = (headerLine.match(/,/g) ?? []).length;
-  const semiCount = (headerLine.match(/;/g) ?? []).length;
-  const delimiter: "," | ";" = semiCount > commaCount ? ";" : ",";
-
-  const headers = parseCsvLine(headerLine, delimiter).map((h) =>
-    h
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, "_")
-  );
-
-  const rows: Array<{ lineNumber: number; values: Record<string, string> }> = [];
-  for (let i = 1; i < rawLines.length; i += 1) {
-    const cols = parseCsvLine(rawLines[i], delimiter);
-    const values: Record<string, string> = {};
-    headers.forEach((header, idx) => {
-      values[header] = cols[idx] ?? "";
-    });
-    rows.push({ lineNumber: i + 1, values });
-  }
-
-  return { headers, rows };
-}
-
-function pickField(
-  row: Record<string, string>,
-  keys: string[]
-): string {
-  for (const k of keys) {
-    const val = row[k];
-    if (val !== undefined && val !== "") {
-      return val.trim();
-    }
-  }
-  return "";
 }
 
 export async function importProductsCsvAction(
@@ -526,253 +458,44 @@ export async function importProductsCsvAction(
   if (!auth.ok) return { error: auth.error };
 
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) {
+  if (!(file instanceof File) || !file.size || !file.name.toLowerCase().endsWith(".csv")) {
     return { error: "Selecciona un archivo .csv válido." };
   }
-
-  if (file.size > 2 * 1024 * 1024) {
-    return { error: "El archivo CSV no debe superar los 2 MB." };
+  if (file.size > MAX_CSV_BYTES) {
+    return { error: "El CSV supera los 950 KB. Divide el archivo por producto." };
   }
 
-  if (!file.name.toLowerCase().endsWith(".csv")) {
-    return { error: "El archivo debe tener extensión .csv." };
-  }
-
-  const text = await file.text();
-  const { headers, rows } = parseCsvContent(text);
-
-  if (headers.length === 0 || rows.length === 0) {
+  // Validate the whole file before the first write. A transaction covers the
+  // product and all of its variants, not other products in this batch.
+  let groups: ReturnType<typeof parseProductCsv>;
+  try {
+    groups = parseProductCsv(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+  } catch (error) {
     return {
-      error:
-        "El CSV está vacío o no tiene filas de datos debajo del encabezado.",
-    };
-  }
-
-  if (rows.length > 500) {
-    return {
-      error: "Máximo 500 filas por importación. Divide el archivo en lotes más pequeños.",
+      error: error instanceof ProductCsvError
+        ? error.message
+        : "No se pudo leer el archivo. Guarda el CSV en UTF-8 e inténtalo de nuevo.",
     };
   }
 
   const supabase = await createSupabaseServerClient();
-
-  const { data: existingCategories } = await supabase
-    .from("categories")
-    .select("id, name, slug");
-
-  const categoryMap = new Map<string, string>();
-  for (const cat of existingCategories ?? []) {
-    categoryMap.set(cat.slug.toLowerCase(), cat.id);
-    categoryMap.set(cat.name.toLowerCase(), cat.id);
+  let saved = 0;
+  for (const { line, product, variants } of groups) {
+    const { error } = await supabase.rpc("save_catalog_product", {
+      p_product: product,
+      p_variants: variants,
+      p_create_only: false,
+    });
+    if (error) {
+      if (saved) revalidateAdminCatalog();
+      return {
+        error: `Importación detenida en la fila ${line}. ${catalogWriteError(error)} Productos guardados antes de esta fila: ${saved}.`,
+      };
+    }
+    saved++;
   }
-
-  let createdProducts = 0;
-  let updatedProducts = 0;
-  let upsertedVariants = 0;
-  const rowErrors: string[] = [];
-
-  for (const { lineNumber, values } of rows) {
-    const name = pickField(values, ["nombre", "name", "producto"]);
-    const rawSlug = pickField(values, ["slug"]);
-    const categoryText = pickField(values, ["categoria", "category"]);
-    if (!name && categoryText.toUpperCase() === "TOTAL") {
-      continue;
-    }
-    const shortDescription = pickField(values, [
-      "descripcion_corta",
-      "short_description",
-      "descripcion",
-    ]);
-    const rawPrice = pickField(values, [
-      "precio",
-      "price",
-      "precio_base",
-      "precio_(s/)",
-    ]);
-    const rawStatus = pickField(values, ["estado", "status"]).toLowerCase();
-    const rawFeatured = pickField(values, ["destacado", "is_featured"]).toLowerCase();
-    const variantName =
-      pickField(values, ["variante", "variant_name", "tono"]) || "Estándar";
-    const sku = pickField(values, ["sku"]) || null;
-    const shadeHex = pickField(values, ["color_hex", "shade_hex", "color"]) || null;
-    const rawStock = pickField(values, ["stock", "stock_quantity", "cantidad"]);
-
-    if (name.length < 2) {
-      rowErrors.push(`Fila ${lineNumber}: falta el nombre del producto.`);
-      continue;
-    }
-
-    const slug = slugify(rawSlug || name);
-    if (!slug) {
-      rowErrors.push(`Fila ${lineNumber}: no se pudo generar slug para "${name}".`);
-      continue;
-    }
-
-    const priceCents = parsePriceToCents(rawPrice);
-    if (priceCents === null) {
-      rowErrors.push(`Fila ${lineNumber}: precio inválido ("${rawPrice}").`);
-      continue;
-    }
-
-    const stockQuantity = rawStock ? parseNonNegativeInt(rawStock) : 0;
-    if (stockQuantity === null) {
-      rowErrors.push(`Fila ${lineNumber}: stock inválido ("${rawStock}").`);
-      continue;
-    }
-
-    if (shadeHex && !/^#[0-9A-Fa-f]{6}$/.test(shadeHex)) {
-      rowErrors.push(`Fila ${lineNumber}: color_hex inválido ("${shadeHex}").`);
-      continue;
-    }
-
-    const status: ProductStatus = VALID_PRODUCT_STATUSES.includes(
-      rawStatus as ProductStatus
-    )
-      ? (rawStatus as ProductStatus)
-      : "active";
-
-    const isFeatured = ["1", "true", "si", "sí", "yes"].includes(rawFeatured);
-
-    let categoryId: string | null = null;
-    if (categoryText) {
-      const key = categoryText.toLowerCase();
-      const catSlug = slugify(categoryText);
-      categoryId = categoryMap.get(key) ?? categoryMap.get(catSlug) ?? null;
-
-      if (!categoryId && catSlug) {
-        const { data: newCat } = await supabase
-          .from("categories")
-          .insert({ name: categoryText, slug: catSlug, is_active: true })
-          .select("id")
-          .single();
-        if (newCat) {
-          categoryId = newCat.id;
-          categoryMap.set(key, newCat.id);
-          categoryMap.set(catSlug, newCat.id);
-        }
-      }
-    }
-
-    const { data: existingProduct } = await supabase
-      .from("products")
-      .select("id")
-      .eq("slug", slug)
-      .maybeSingle();
-
-    let productId: string;
-    if (existingProduct) {
-      const { error: updErr } = await supabase
-        .from("products")
-        .update({
-          name,
-          category_id: categoryId,
-          short_description: shortDescription || null,
-          base_price_cents: priceCents,
-          status,
-          is_featured: isFeatured,
-        })
-        .eq("id", existingProduct.id);
-
-      if (updErr) {
-        rowErrors.push(`Fila ${lineNumber}: no se pudo actualizar "${name}".`);
-        continue;
-      }
-      productId = existingProduct.id;
-      updatedProducts += 1;
-    } else {
-      const { data: insertedProduct, error: insErr } = await supabase
-        .from("products")
-        .insert({
-          name,
-          slug,
-          category_id: categoryId,
-          short_description: shortDescription || null,
-          base_price_cents: priceCents,
-          status,
-          is_featured: isFeatured,
-        })
-        .select("id")
-        .single();
-
-      if (insErr || !insertedProduct) {
-        rowErrors.push(`Fila ${lineNumber}: no se pudo crear "${name}".`);
-        continue;
-      }
-      productId = insertedProduct.id;
-      createdProducts += 1;
-    }
-
-    let existingVariantId: string | null = null;
-    if (sku) {
-      const { data: bySku } = await supabase
-        .from("product_variants")
-        .select("id")
-        .eq("sku", sku)
-        .maybeSingle();
-      if (bySku) existingVariantId = bySku.id;
-    }
-
-    if (!existingVariantId) {
-      const { data: byName } = await supabase
-        .from("product_variants")
-        .select("id")
-        .eq("product_id", productId)
-        .eq("name", variantName)
-        .maybeSingle();
-      if (byName) existingVariantId = byName.id;
-    }
-
-    if (existingVariantId) {
-      const { error: vUpdErr } = await supabase
-        .from("product_variants")
-        .update({
-          product_id: productId,
-          name: variantName,
-          sku,
-          shade_hex: shadeHex,
-          price_cents: priceCents,
-          stock_quantity: stockQuantity,
-          is_active: true,
-        })
-        .eq("id", existingVariantId);
-
-      if (vUpdErr) {
-        rowErrors.push(`Fila ${lineNumber}: error al actualizar variante "${variantName}".`);
-        continue;
-      }
-    } else {
-      const { error: vInsErr } = await supabase
-        .from("product_variants")
-        .insert({
-          product_id: productId,
-          name: variantName,
-          sku,
-          shade_hex: shadeHex,
-          price_cents: null,
-          stock_quantity: stockQuantity,
-          is_active: true,
-        });
-
-      if (vInsErr) {
-        rowErrors.push(`Fila ${lineNumber}: error al crear variante "${variantName}".`);
-        continue;
-      }
-    }
-    upsertedVariants += 1;
-  }
-
   revalidateAdminCatalog();
-
-  const summary = `Importación completada: ${createdProducts} productos creados, ${updatedProducts} actualizados y ${upsertedVariants} variantes/stock procesados.`;
-  if (rowErrors.length > 0) {
-    const preview = rowErrors.slice(0, 4).join(" | ");
-    const extra = rowErrors.length > 4 ? ` (+${rowErrors.length - 4} más)` : "";
-    return {
-      error: `${summary} Errores: ${preview}${extra}`,
-    };
-  }
-
-  return { success: summary };
+  return { success: `Importación completada. Productos guardados: ${saved}.` };
 }
 
 export async function bulkAssignCollectionAction(
@@ -852,7 +575,9 @@ export async function deleteCategoryAction(
   const { error } = await supabase
     .from("categories")
     .delete()
-    .eq("id", categoryId);
+    .eq("id", categoryId)
+    .select("id")
+    .single();
 
   if (error) {
     return { error: "No se pudo eliminar la colección." };

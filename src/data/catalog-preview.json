@@ -1,0 +1,894 @@
+[
+  {
+    "name": "Adidas Kaptir Base Zapatos para Mujer",
+    "slug": "adidas-kaptir-base-zapatos-para-mujer",
+    "category": "ropa-y-calzado",
+    "priceCents": 25000,
+    "summary": "Zapatillas para mujer en tonos neutros, con cordones y suela de perfil ondulado.",
+    "additionalPhotos": 2,
+    "stock": 1,
+    "featured": true,
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Ariana Grande Cloud Lovenotes",
+    "slug": "ariana-grande-cloud-lovenotes",
+    "category": "fragancias",
+    "priceCents": 20500,
+    "summary": "Una selección de fragancias de Ariana Grande para descubrir Cloud y Lovenotes.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Calendario de Adviento de Belleza – Trendy Collection",
+    "slug": "calendario-de-adviento-de-belleza-trendy-collection",
+    "category": "especiales",
+    "priceCents": 35000,
+    "summary": "Un calendario de belleza para abrir una sorpresa cada día.",
+    "imageDate": "2026-12-18"
+  },
+  {
+    "name": "Charlotte Tilbury Airbrush Flawless Mini Setting Spray Kit",
+    "slug": "charlotte-tilbury-airbrush-flawless-mini-setting-spray-kit",
+    "category": "sets",
+    "priceCents": 20500,
+    "summary": "Kit de fijadores de maquillaje en formato mini.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Charlotte Tilbury Lip Cheat",
+    "slug": "charlotte-tilbury-lip-cheat",
+    "category": "labios",
+    "priceCents": 17500,
+    "summary": "Delineador de labios en tono Pillow Talk Medium.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Pillow Talk Medium",
+        "stock": 3
+      }
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Clinique Cult Classic Lip Duo",
+    "slug": "clinique-cult-classic-lip-duo",
+    "category": "sets",
+    "priceCents": 14000,
+    "summary": "Dos clásicos de Clinique en un set para labios.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Cremerie Petite Gourmand Mist Collection",
+    "slug": "cremerie-petite-gourmand-mist-collection",
+    "category": "fragancias",
+    "priceCents": 15000,
+    "summary": "Colección de brumas perfumadas Petite Gourmand.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Dior Backstage Glow Face Palette – 001 Universal Glow",
+    "slug": "dior-backstage-glow-face-palette-001-universal-glow",
+    "category": "rostro",
+    "priceCents": 35000,
+    "summary": "Paleta de iluminadores faciales en el tono 001 Universal Glow.",
+    "stock": 2,
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Elf Camo Blush",
+    "slug": "elf-camo-blush",
+    "category": "rostro",
+    "priceCents": 3250,
+    "compareAtCents": 6500,
+    "summary": "Rubor líquido en el tono Comin in hot pink. Aplica una pequeña cantidad y difumina para graduar la intensidad.",
+    "collections": [
+      "sale",
+      "50-off"
+    ],
+    "additionalPhotos": 2,
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Comin in hot pink",
+        "stock": 1
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Elf Camo Concealer",
+    "slug": "elf-camo-concealer",
+    "category": "rostro",
+    "priceCents": 3500,
+    "summary": "Corrector facial con aplicador. Elige entre los tonos claros, medios y cálidos de la selección.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Tan sand",
+        "stock": 1
+      },
+      {
+        "name": "Light sand"
+      },
+      {
+        "name": "Light beige"
+      },
+      {
+        "name": "Light peach"
+      },
+      {
+        "name": "Fair warm"
+      },
+      {
+        "name": "Medium beige"
+      },
+      {
+        "name": "Peach"
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Elf Cream Glide Lip Liner",
+    "slug": "elf-cream-glide-lip-liner",
+    "category": "labios",
+    "priceCents": 3000,
+    "summary": "Perfilador de labios en lápiz. Úsalo para definir el contorno o rellenar los labios antes del gloss.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Dark cocoa",
+        "stock": 5
+      },
+      {
+        "name": "Spill the tea"
+      },
+      {
+        "name": "Pinky swear"
+      },
+      {
+        "name": "Red receipt"
+      },
+      {
+        "name": "Plum and get it"
+      },
+      {
+        "name": "Mauve aside"
+      },
+      {
+        "name": "Truth or bare"
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Elf Glow Reviver Lip Oil",
+    "slug": "elf-glow-reviver-lip-oil",
+    "category": "labios",
+    "priceCents": 6500,
+    "summary": "Aceite con color y brillo para usar solo o sobre el labial. Descubre los seis tonos de la colección.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Jam session",
+        "stock": 3
+      },
+      {
+        "name": "Honey talks"
+      },
+      {
+        "name": "Red delicious"
+      },
+      {
+        "name": "Giving guava"
+      },
+      {
+        "name": "Rose envy",
+        "stock": 0
+      },
+      {
+        "name": "Hot as fudge",
+        "stock": 0
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Elf Power Grip",
+    "slug": "elf-power-grip",
+    "category": "rostro",
+    "priceCents": 8000,
+    "summary": "Prebase de maquillaje para el rostro.",
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Elf Stay All Night Setting Mist",
+    "slug": "elf-stay-all-night-setting-mist",
+    "category": "rostro",
+    "priceCents": 8000,
+    "summary": "Bruma fijadora para el último paso del maquillaje.",
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Fenty Chocolit Treatz",
+    "slug": "fenty-chocolit-treatz",
+    "category": "labios",
+    "priceCents": 14000,
+    "summary": "Selección para labios en tonos chocolate de Fenty.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "GAP – Sandalias para Mujer",
+    "slug": "gap-sandalias-para-mujer",
+    "category": "ropa-y-calzado",
+    "priceCents": 4000,
+    "summary": "Sandalias planas para mujer. La selección de prueba incluye el diseño Animal Print.",
+    "additionalPhotos": 3,
+    "optionName": "Diseño y talla",
+    "options": [
+      {
+        "name": "Animal Print · 7",
+        "stock": 1
+      },
+      {
+        "name": "Animal Print · 8"
+      },
+      {
+        "name": "Animal Print · 9",
+        "stock": 0
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-25"
+  },
+  {
+    "name": "Glow Recipe Summer Essentials",
+    "slug": "glow-recipe-summer-essentials",
+    "category": "skincare",
+    "priceCents": 24500,
+    "summary": "Set de cuidado facial Summer Essentials de Glow Recipe.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Got2b",
+    "slug": "got2b",
+    "category": "rostro",
+    "priceCents": 4500,
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Hair, Skin & Nails Gummies – Biotin & Collagen",
+    "slug": "hair-skin-nails-gummies-biotin-collagen",
+    "category": "salud-y-cuidado-personal",
+    "priceCents": 8500,
+    "summary": "Gomitas de biotina y colágeno.",
+    "imageDate": "2026-12-18"
+  },
+  {
+    "name": "Huda Beauty Baby Blush Trio",
+    "slug": "huda-beauty-baby-blush-trio",
+    "category": "sets",
+    "priceCents": 19500,
+    "summary": "Tres rubores en un mismo set de Huda Beauty.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Huda Beauty Easy Bake Powder",
+    "slug": "huda-beauty-easy-bake-powder",
+    "category": "rostro",
+    "priceCents": 29500,
+    "summary": "Polvo facial disponible en Poundcake y Cherry Blossom Cake.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Poundcake",
+        "stock": 1
+      },
+      {
+        "name": "Cherry blossom cake"
+      }
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Huda Beauty – Easy Bake Loose Powder",
+    "slug": "huda-beauty-easy-bake-loose-powder",
+    "category": "rostro",
+    "priceCents": 16500,
+    "summary": "Polvo suelto para sellar el maquillaje.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "KIKO Milano 3D Hydra Lip Oil – 03",
+    "slug": "kiko-milano-3d-hydra-lip-oil-03",
+    "category": "labios",
+    "priceCents": 10000,
+    "summary": "Aceite labial con brillo en el tono 03.",
+    "stock": 2,
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "KIKO Milano 3D Hydra Lipgloss",
+    "slug": "kiko-milano-3d-hydra-lipgloss",
+    "category": "labios",
+    "priceCents": 10000,
+    "summary": "Brillo labial 3D Hydra. Selecciona tu tono por número.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "17",
+        "stock": 3
+      },
+      {
+        "name": "22"
+      },
+      {
+        "name": "05"
+      },
+      {
+        "name": "21"
+      },
+      {
+        "name": "10"
+      },
+      {
+        "name": "26"
+      },
+      {
+        "name": "23"
+      }
+    ],
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "KIKO Milano Gloss Limited Edition – Tono 42",
+    "slug": "kiko-milano-gloss-limited-edition-tono-42",
+    "category": "labios",
+    "priceCents": 10000,
+    "summary": "Brillo labial de edición limitada en el tono 42.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Kiko Milano Twist 'n Twinkle Holiday",
+    "slug": "kiko-milano-twist-n-twinkle-holiday",
+    "category": "sets",
+    "priceCents": 18000,
+    "summary": "Selección de la colección de fiestas de KIKO Milano.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "L'Oréal Paris - Telescopic Mascara",
+    "slug": "loreal-paris-telescopic-mascara",
+    "category": "ojos",
+    "priceCents": 9000,
+    "summary": "Máscara de pestañas de la línea Telescopic de L'Oréal Paris.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Laneige Glassy Lip Minis",
+    "slug": "laneige-glassy-lip-minis",
+    "category": "sets",
+    "priceCents": 18000,
+    "summary": "Minis para labios en un set de Laneige.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Marvis Whitening Mint Toothpaste – 75 ml",
+    "slug": "marvis-whitening-mint-toothpaste-75-ml",
+    "category": "salud-y-cuidado-personal",
+    "priceCents": 10000,
+    "summary": "Pasta dental de menta en tubo de 75 ml.",
+    "imageDate": "2026-12-18"
+  },
+  {
+    "name": "Natrol Melatonin 10 mg – 90 Gummies",
+    "slug": "natrol-melatonin-10-mg-90-gummies",
+    "category": "salud-y-cuidado-personal",
+    "priceCents": 9500,
+    "summary": "Melatonina de 10 mg en presentación de 90 gomitas.",
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "NOW Foods Omega-3 Fish Oil – 200 Softgels",
+    "slug": "now-foods-omega-3-fish-oil-200-softgels",
+    "category": "salud-y-cuidado-personal",
+    "priceCents": 16000,
+    "summary": "Aceite de pescado Omega-3 en presentación de 200 cápsulas blandas.",
+    "imageDate": "2026-12-18"
+  },
+  {
+    "name": "Olaplex Everyday Damage Repair Set",
+    "slug": "olaplex-everyday-damage-repair-set",
+    "category": "sets",
+    "priceCents": 18000,
+    "summary": "Set para el cuidado del cabello de la línea Everyday Damage Repair.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "ONE/SIZE - On 'Til Dawn Mattifying Waterproof Setting Spray",
+    "slug": "one-size-on-til-dawn-mattifying-waterproof-setting-spray",
+    "category": "rostro",
+    "priceCents": 13500,
+    "summary": "Fijador de maquillaje en spray con acabado mate.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "One/Size On 'Til Dawn Big & Bitty",
+    "slug": "one-size-on-til-dawn-big-bitty",
+    "category": "sets",
+    "priceCents": 24000,
+    "summary": "Dúo de fijadores On 'Til Dawn en dos tamaños.",
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "PATRICK TA - Major Headlines Double-Take Crème & Powder Blush Duo",
+    "slug": "patrick-ta-major-headlines-double-take-creme-powder-blush-duo",
+    "category": "rostro",
+    "priceCents": 17500,
+    "summary": "Rubor en crema y polvo en un solo estuche. La selección de prueba incluye la presentación mini.",
+    "collections": [
+      "best-sellers"
+    ],
+    "additionalPhotos": 1,
+    "optionName": "Tamaño y tono",
+    "options": [
+      {
+        "name": "Mini · She Goes to the Gym",
+        "stock": 2
+      },
+      {
+        "name": "Mini · She Knows Who She Is"
+      },
+      {
+        "name": "Mini · She's Blushing"
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Patrick Ta Mini Blush",
+    "slug": "patrick-ta-mini-blush",
+    "category": "rostro",
+    "priceCents": 16500,
+    "summary": "Versión mini del rubor de Patrick Ta.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "She goes to the gym",
+        "stock": 2
+      },
+      {
+        "name": "She's blushing"
+      },
+      {
+        "name": "She knows who she is"
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "PINK - Bolso Grande de Lona con Fondo Plano",
+    "slug": "pink-bolso-grande-de-lona-con-fondo-plano",
+    "category": "ropa-y-calzado",
+    "priceCents": 24000,
+    "summary": "Bolso de lona de base plana de PINK.",
+    "stock": 0,
+    "missingImage": true,
+    "imageDate": null
+  },
+  {
+    "name": "PINK - Minibolso Grande de Lienzo con Fondo Plano",
+    "slug": "pink-minibolso-grande-de-lienzo-con-fondo-plano",
+    "category": "ropa-y-calzado",
+    "priceCents": 16000,
+    "summary": "Minibolso de lienzo con base plana y asas cortas.",
+    "stock": 1,
+    "featured": true,
+    "imageDate": "2026-12-29"
+  },
+  {
+    "name": "Rare Beauty Lip Tint",
+    "slug": "rare-beauty-lip-tint",
+    "category": "labios",
+    "priceCents": 15000,
+    "summary": "Tinta labial en los tonos Delight y Joy.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Delight",
+        "stock": 2
+      },
+      {
+        "name": "Joy"
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Rare Beauty Mini Lip Oil",
+    "slug": "rare-beauty-mini-lip-oil",
+    "category": "labios",
+    "priceCents": 10500,
+    "summary": "Aceite labial de tamaño mini en el tono Delight.",
+    "additionalPhotos": 2,
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Delight",
+        "stock": 1
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Rare Beauty Selena's Most Loved 3 piece set",
+    "slug": "rare-beauty-selenas-most-loved-3-piece-set",
+    "category": "sets",
+    "priceCents": 22000,
+    "summary": "Tres favoritos de Selena Gomez en un mismo set de Rare Beauty.",
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Rare Beauty Soft Pinch Blush",
+    "slug": "rare-beauty-soft-pinch-blush",
+    "category": "rostro",
+    "priceCents": 17500,
+    "summary": "Rubor Soft Pinch en los tonos Hope, Happy y Worth.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Hope",
+        "stock": 1
+      },
+      {
+        "name": "Happy"
+      },
+      {
+        "name": "Worth"
+      }
+    ],
+    "imageDate": "2026-12-27"
+  },
+  {
+    "name": "Rare Beauty Soft Pinch Liquid Blush",
+    "slug": "rare-beauty-soft-pinch-liquid-blush",
+    "category": "rostro",
+    "priceCents": 10500,
+    "summary": "Rubor líquido en presentación mini de 3.2 ml.",
+    "optionName": "Tamaño y tono",
+    "options": [
+      {
+        "name": "Mini 3.2 ml · Hope",
+        "stock": 2
+      },
+      {
+        "name": "Mini 3.2 ml · Happy"
+      },
+      {
+        "name": "Mini 3.2 ml · Love",
+        "stock": 0
+      },
+      {
+        "name": "Mini 3.2 ml · Resilience",
+        "stock": 0
+      },
+      {
+        "name": "Mini 3.2 ml · Worth",
+        "stock": 0
+      }
+    ],
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Real Techniques Miracle Sponge",
+    "slug": "real-techniques-miracle-sponge",
+    "category": "accesorios",
+    "priceCents": 5000,
+    "summary": "Esponja de maquillaje para aplicar y difuminar productos en el rostro.",
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Real Techniques Powder Puff",
+    "slug": "real-techniques-powder-puff",
+    "category": "accesorios",
+    "priceCents": 5000,
+    "summary": "Borla para aplicar polvos faciales.",
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Real Techniques Sets",
+    "slug": "real-techniques-sets",
+    "category": "sets",
+    "priceCents": 8000,
+    "summary": "Set de herramientas para maquillaje de Real Techniques.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Rhode Glazing Milk — Ceramide Facial Essence",
+    "slug": "rhode-glazing-milk-ceramide-facial-essence",
+    "category": "skincare",
+    "priceCents": 14000,
+    "summary": "Esencia facial con ceramidas y textura de leche.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Rhode Peptide Lip Tint",
+    "slug": "rhode-peptide-lip-tint",
+    "category": "labios",
+    "priceCents": 14000,
+    "summary": "Tinte para labios con acabado brillante.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Espresso",
+        "stock": 2
+      },
+      {
+        "name": "Raspberry Jelly"
+      },
+      {
+        "name": "Ribbon"
+      },
+      {
+        "name": "Toast"
+      },
+      {
+        "name": "PBJ"
+      },
+      {
+        "name": "Salty Tan"
+      },
+      {
+        "name": "Pretzel"
+      },
+      {
+        "name": "Jelly Bean"
+      },
+      {
+        "name": "Shortcake"
+      }
+    ],
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Rhode Pocket Blush",
+    "slug": "rhode-pocket-blush",
+    "category": "rostro",
+    "priceCents": 18500,
+    "summary": "Rubor en barra de formato compacto. Elige entre once tonos.",
+    "optionName": "Tono",
+    "options": [
+      {
+        "name": "Toasted Teddy",
+        "stock": 5
+      },
+      {
+        "name": "Sleepy Girl"
+      },
+      {
+        "name": "Freckle"
+      },
+      {
+        "name": "Juice Box"
+      },
+      {
+        "name": "Spicy Marg"
+      },
+      {
+        "name": "Piggy"
+      },
+      {
+        "name": "Sprinkle"
+      },
+      {
+        "name": "Teacup"
+      },
+      {
+        "name": "Date Cake"
+      },
+      {
+        "name": "Sun Soak"
+      },
+      {
+        "name": "Tan Line"
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Rubor y labial Cooling Water Jelly Milk – Chill Red",
+    "slug": "rubor-y-labial-cooling-water-jelly-milk-chill-red",
+    "category": "rostro",
+    "priceCents": 12000,
+    "compareAtCents": 18500,
+    "summary": "Tinte en gel para mejillas y labios en el tono Chill Red.",
+    "collections": [
+      "sale"
+    ],
+    "stock": 1,
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Sacheu Try Me Trio",
+    "slug": "sacheu-try-me-trio",
+    "category": "sets",
+    "priceCents": 14000,
+    "summary": "Trío Try Me de Sacheu.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Saie Dew Blush Mini Trio",
+    "slug": "saie-dew-blush-mini-trio",
+    "category": "sets",
+    "priceCents": 20500,
+    "summary": "Tres tonos de rubor Dew Blush en formato mini.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Sephora Favorites Gleamy Dreamy Beauty Sampler",
+    "slug": "sephora-favorites-gleamy-dreamy-beauty-sampler",
+    "category": "sets",
+    "priceCents": 32500,
+    "summary": "Selección de productos de belleza de Sephora Favorites.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Sephora Favorites Mini Holidays Must Haves",
+    "slug": "sephora-favorites-mini-holidays-must-haves",
+    "category": "sets",
+    "priceCents": 17500,
+    "summary": "Set de minis de la colección de fiestas de Sephora Favorites.",
+    "collections": [
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "Shiseido Eyelash Curler",
+    "slug": "shiseido-eyelash-curler",
+    "category": "ojos",
+    "priceCents": 19500,
+    "summary": "Rizador de pestañas de Shiseido.",
+    "imageDate": "2026-12-21"
+  },
+  {
+    "name": "Sol de Janeiro — Cheirosa Perfume Mist",
+    "slug": "sol-de-janeiro-cheirosa-perfume-mist",
+    "category": "fragancias",
+    "priceCents": 8500,
+    "summary": "Bruma perfumada Cheirosa. La selección de prueba incluye el formato de 30 ml.",
+    "additionalPhotos": 3,
+    "optionName": "Tamaño y aroma",
+    "options": [
+      {
+        "name": "30 ml · 68",
+        "stock": 2
+      },
+      {
+        "name": "30 ml · 62"
+      },
+      {
+        "name": "30 ml · 40"
+      },
+      {
+        "name": "30 ml · 39"
+      },
+      {
+        "name": "30 ml · 71"
+      },
+      {
+        "name": "30 ml · 48"
+      },
+      {
+        "name": "30 ml · 91"
+      },
+      {
+        "name": "30 ml · 59"
+      }
+    ],
+    "imageDate": "2026-12-18"
+  },
+  {
+    "name": "Squishy – Juguete Sensorial Antiestrés",
+    "slug": "squishy-juguete-sensorial-antiestres",
+    "category": "juguetes",
+    "priceCents": 7500,
+    "summary": "Juguete sensorial blando en cinco diseños.",
+    "additionalPhotos": 1,
+    "optionName": "Modelo",
+    "options": [
+      {
+        "name": "Squeeze Torito",
+        "stock": 2
+      },
+      {
+        "name": "Squeezy Plátano"
+      },
+      {
+        "name": "Mystery Squishy Dumpling Glitter Bubble Edition"
+      },
+      {
+        "name": "Squeezy Osito Navideño"
+      },
+      {
+        "name": "Squeeze Mando"
+      }
+    ],
+    "featured": true,
+    "imageDate": "2026-12-25"
+  },
+  {
+    "name": "Touchland The All-Star Set",
+    "slug": "touchland-the-all-star-set",
+    "category": "sets",
+    "priceCents": 25000,
+    "summary": "Set de cuidado de manos de Touchland.",
+    "collections": [
+      "nuevos-productos",
+      "sets"
+    ],
+    "imageDate": "2026-12-28"
+  },
+  {
+    "name": "TUMS Antacid – 96 Chewable Tablets",
+    "slug": "tums-antacid-96-chewable-tablets",
+    "category": "salud-y-cuidado-personal",
+    "priceCents": 9500,
+    "summary": "Presentación de 96 tabletas masticables.",
+    "imageDate": "2026-12-25"
+  }
+]

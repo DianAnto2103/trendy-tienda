@@ -8,6 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import { AdminShell } from "@/features/admin/components/admin-shell";
+import { LOW_STOCK_LIMIT } from "@/features/admin/inventory";
 import { getAdminDashboardMetrics } from "@/features/admin/queries";
 import { requireAdmin } from "@/features/auth/guards";
 
@@ -20,7 +21,7 @@ async function AdminDashboardContent() {
       id: "productos",
       title: "Productos y stock",
       value: metrics.productsCount,
-      detail: `${metrics.activeProductsCount} activos · ${metrics.lowStockCount} variantes con stock bajo (≤ 5)`,
+      detail: `${metrics.activeProductsCount} activos · ${metrics.lowStockCount} variantes con stock bajo (≤ ${LOW_STOCK_LIMIT})`,
       href: "/admin/productos",
       cta: "Gestionar catálogo",
       icon: Package,
@@ -68,11 +69,11 @@ async function AdminDashboardContent() {
             <AlertTriangle className="size-4 shrink-0" />
             <span>
               Hay <strong>{metrics.lowStockCount}</strong> variantes activas con stock
-              bajo (5 unidades o menos).
+              bajo ({LOW_STOCK_LIMIT} unidades o menos).
             </span>
           </div>
           <Link
-            href="/admin/productos"
+            href="/admin/inventario?stock=low"
             className="font-medium underline underline-offset-4"
           >
             Revisar stock

@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useCart } from "@/features/cart/cart-context";
+import { formatPen, productHref } from "@/features/catalog/utils";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 interface BagPreviewDrawerProps {
   isOpen: boolean;
@@ -12,64 +14,56 @@ interface BagPreviewDrawerProps {
   categoriesHref?: string;
 }
 
-function formatPen(cents: number): string {
-  return new Intl.NumberFormat("es-PE", {
-    style: "currency",
-    currency: "PEN",
-  }).format(cents / 100);
-}
-
 export function BagPreviewDrawer({
   isOpen,
   onClose,
   categoriesHref = "/catalogo",
 }: BagPreviewDrawerProps) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const cart = useCart();
   const items = cart?.items ?? [];
   const subtotalCents = cart?.subtotalCents ?? 0;
+  const verified = cart?.availability === "verified" || cart?.availability === "updated";
+  const hasShortage = items.some((item) => item.quantity > item.maxStock);
+  const preview = !isSupabaseConfigured();
+  const canPreview = preview && verified && items.length > 0 && !hasShortage;
 
   useEffect(() => {
-    if (!isOpen) return;
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
+    const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-    closeButtonRef.current?.focus();
+    dialog.showModal();
 
     return () => {
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label="Bolsa de compras"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="my-0 mr-0 ml-auto h-dvh max-h-none w-[min(92vw,400px)] max-w-none border-l border-border bg-white p-0 text-ink backdrop:bg-[#2b151b]/35 backdrop:backdrop-blur-[1px] animate-drawer-right"
     >
-      <button
-        type="button"
-        aria-label="Cerrar bolsa"
-        onClick={onClose}
-        className="fixed inset-0 bg-[#2b151b]/35 backdrop-blur-[1px] animate-overlay-in cursor-pointer"
-      />
-
-      <aside className="relative z-10 flex h-full w-[min(92vw,400px)] flex-col bg-white border-l border-border animate-drawer-right">
-        <div className="flex h-16 items-center justify-between border-b border-border px-5">
+      <div className="flex h-full min-h-[26rem] flex-col">
+        <div className="flex min-h-16 items-center justify-between border-b border-border px-5">
           <h2 className="font-serif text-lg font-medium text-wine">
             Tu bolsa ({cart?.totalItems ?? 0})
           </h2>
           <button
-            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Cerrar bolsa"
@@ -100,11 +94,25 @@ export function BagPreviewDrawer({
           </div>
         ) : (
           <>
+            <div role="status" className="bg-blush px-5 py-2 text-sm text-wine">
+              {cart?.availability === "failed" ? (
+                <>
+                  No se pudieron verificar precios y existencias.{" "}
+                  <button type="button" className="underline" onClick={cart.retryCheck}>
+                    Reintentar
+                  </button>
+                </>
+              ) : !verified ? "Verificando precios y existencias…"
+                : hasShortage ? "Revisa las cantidades o quita los productos agotados."
+                : preview ? "Vista previa del catálogo. Puedes simular la compra sin hacer pedidos ni pagos."
+                : cart?.availability === "updated" ? "Actualizamos tu bolsa con los datos del catálogo."
+                : "Precios y existencias verificados."}
+            </div>
             <div className="flex-1 divide-y divide-border overflow-y-auto px-5 py-3">
               {items.map((item) => (
                 <div key={item.variantId} className="flex gap-3.5 py-4">
                   <Link
-                    href={`/producto/${item.productSlug}`}
+                    href={productHref(item.productSlug, item.variantId)}
                     onClick={onClose}
                     className="relative size-20 shrink-0 overflow-hidden bg-nude"
                   >
@@ -113,7 +121,7 @@ export function BagPreviewDrawer({
                       alt={item.productName}
                       fill
                       sizes="80px"
-                      className="object-cover"
+                      className="object-contain"
                     />
                   </Link>
 
@@ -121,7 +129,7 @@ export function BagPreviewDrawer({
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <Link
-                          href={`/producto/${item.productSlug}`}
+                          href={productHref(item.productSlug, item.variantId)}
                           onClick={onClose}
                           className="line-clamp-2 text-sm font-medium text-ink hover:text-wine"
                         >
@@ -130,7 +138,7 @@ export function BagPreviewDrawer({
                         <button
                           type="button"
                           onClick={() => cart?.removeItem(item.variantId)}
-                          aria-label={`Quitar ${item.productName}`}
+                          aria-label={`Quitar ${item.productName}, ${item.variantName}`}
                           className="text-ink-muted hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-4" />
@@ -146,13 +154,20 @@ export function BagPreviewDrawer({
                         ) : null}
                         <span>{item.variantName}</span>
                       </div>
+                      {verified && item.quantity > item.maxStock ? (
+                        <p className="mt-1 text-xs text-destructive">
+                          {item.maxStock === 0 ? "Producto no disponible"
+                            : preview ? "Reduce la cantidad para continuar" : `Disponibles: ${item.maxStock}`}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-between">
                       <div className="inline-flex h-7 items-center rounded border border-border">
                         <button
                           type="button"
-                          aria-label="Disminuir cantidad"
+                          aria-label={`Disminuir cantidad de ${item.productName}, ${item.variantName}`}
+                          disabled={!verified || item.maxStock === 0}
                           onClick={() =>
                             cart?.updateQuantity(item.variantId, item.quantity - 1)
                           }
@@ -160,13 +175,13 @@ export function BagPreviewDrawer({
                         >
                           <Minus className="size-3" />
                         </button>
-                        <span className="px-2 text-xs font-medium text-ink">
+                        <span aria-live="polite" className="px-2 text-xs font-medium text-ink">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
-                          aria-label="Aumentar cantidad"
-                          disabled={item.quantity >= item.maxStock}
+                          aria-label={`Aumentar cantidad de ${item.productName}, ${item.variantName}`}
+                          disabled={!verified || item.quantity >= item.maxStock}
                           onClick={() =>
                             cart?.updateQuantity(item.variantId, item.quantity + 1)
                           }
@@ -177,7 +192,9 @@ export function BagPreviewDrawer({
                       </div>
 
                       <span className="text-sm font-semibold text-wine">
-                        {formatPen(item.priceCents * item.quantity)}
+                        {verified && item.quantity <= item.maxStock
+                          ? formatPen(item.priceCents * item.quantity)
+                          : "—"}
                       </span>
                     </div>
                   </div>
@@ -189,20 +206,31 @@ export function BagPreviewDrawer({
               <div className="flex items-center justify-between text-sm">
                 <span className="text-ink-muted">Subtotal estimado</span>
                 <span className="font-serif text-xl font-medium text-wine">
-                  {formatPen(subtotalCents)}
+                  {verified && !hasShortage ? formatPen(subtotalCents) : "—"}
                 </span>
               </div>
+              {canPreview ? (
+                <Link
+                  href="/checkout"
+                  onClick={onClose}
+                  className="flex h-11 w-full items-center justify-center rounded-md bg-wine text-sm font-medium text-primary-foreground transition-colors hover:bg-wine-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  Simular compra
+                </Link>
+              ) : null}
               <Link
                 href="/catalogo"
                 onClick={onClose}
-                className="flex h-11 w-full items-center justify-center bg-wine text-xs font-medium uppercase tracking-[0.12em] text-primary-foreground transition-colors hover:bg-wine-hover"
+                className={`flex h-11 w-full items-center justify-center rounded-md text-sm font-medium transition-colors ${canPreview
+                  ? "text-wine underline underline-offset-4 hover:bg-blush"
+                  : "bg-wine text-primary-foreground hover:bg-wine-hover"}`}
               >
                 Seguir explorando
               </Link>
             </div>
           </>
         )}
-      </aside>
-    </div>
+      </div>
+    </dialog>
   );
 }

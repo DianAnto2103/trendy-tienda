@@ -1,7 +1,24 @@
 # Modelo de Datos (Propuesta) — TRENDY
 
-> **Estado:** `PROPUESTO` — Diseño preliminar para revisión en **Fase 2**.  
-> **Importante:** No se han creado ni ejecutado migraciones ni modificaciones sobre ninguna base de datos.
+> El diagrama recoge el diseño propuesto. El esquema implementado está en `supabase/migrations/`.
+
+### Guardado del catálogo
+
+Aplicar las migraciones en orden antes de activar la nueva versión. La migración
+`202612290004_save_catalog_product.sql` añade una función de PostgreSQL para el alta
+manual y la importación CSV. Requiere una sesión de administrador y conserva las
+políticas RLS. Si falta la función, la aplicación detiene estas operaciones.
+
+Cada producto y sus variantes se guardan en una transacción. Se valida la estructura
+del CSV completo antes de escribir. Un conflicto de base de datos revierte el producto
+afectado y detiene la importación. Se indica cuántos productos anteriores quedaron guardados.
+Los archivos nuevos conservan identificadores y separan el precio base del precio por
+tono. En archivos antiguos, «PRECIO (S/)» indica el precio efectivo del tono.
+En las actualizaciones, los campos opcionales vacíos conservan los datos existentes.
+Para eliminar un valor opcional, utilizar el editor. Los SKU no se transfieren entre productos.
+
+En Inventario y el panel, stock bajo significa una variante activa con cinco unidades
+o menos. El total pagado por cliente solo suma pedidos pagados y no cancelados.
 
 ---
 

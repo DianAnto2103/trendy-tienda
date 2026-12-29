@@ -23,7 +23,7 @@ export async function generateMetadata({
     title: product.name,
     description:
       product.short_description ??
-      `Descubre ${product.name} en Trendy Maquillaje.`,
+      `Descubre ${product.name} en Trendy.`,
   };
 }
 

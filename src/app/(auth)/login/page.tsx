@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = {
   title: "Iniciar sesión",
@@ -40,6 +41,22 @@ async function LoginContent({
 }
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
+  if (!isSupabaseConfigured()) {
+    return (
+      <AuthShell
+        title="Iniciar sesión"
+        subtitle="El inicio de sesión está desactivado en esta vista previa. Puedes explorar el catálogo y simular una compra sin cuenta."
+      >
+        <Link
+          href="/catalogo"
+          className="flex h-11 items-center justify-center rounded-md bg-wine text-sm font-medium text-primary-foreground transition-colors hover:bg-wine-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Explorar catálogo
+        </Link>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       title="Iniciar sesión"

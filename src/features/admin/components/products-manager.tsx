@@ -21,6 +21,8 @@ import {
   importProductsCsvAction,
   type AdminActionState,
 } from "@/features/admin/actions";
+import { exportProductCsv, MAX_CSV_BYTES, MAX_CSV_ROWS } from "@/features/admin/product-csv";
+import { isLowStock, LOW_STOCK_LIMIT } from "@/features/admin/inventory";
 import type { ProductWithVariants } from "@/features/admin/queries";
 import { resolveProductImage } from "@/features/catalog/utils";
 import { cn } from "@/lib/utils";
@@ -92,12 +94,11 @@ export function ProductsManager({
 
     for (const p of products) {
       if (p.status === "active") activeCount += 1;
-      const stock = p.variants.reduce(
-        (sum, v) => sum + (v.is_active ? v.stock_quantity : 0),
-        0
-      );
-      totalStock += stock;
-      if (stock <= 2) lowOrZeroCount += 1;
+      for (const variant of p.variants) {
+        if (!variant.is_active) continue;
+        totalStock += variant.stock_quantity;
+        if (isLowStock(variant)) lowOrZeroCount++;
+      }
     }
 
     return { activeCount, totalStock, lowOrZeroCount };
@@ -179,46 +180,7 @@ export function ProductsManager({
   };
 
   const handleExportCsv = () => {
-    const header = [
-      "CATEGORÍA",
-      "PRODUCTO",
-      "PRECIO (S/)",
-      "ESTADO",
-      "VARIANTE",
-      "SKU",
-      "STOCK",
-    ];
-    const lines = [header.join(",")];
-
-    for (const p of filteredProducts) {
-      const cat = p.category_name ?? "";
-      const variants =
-        p.variants.length > 0
-          ? p.variants
-          : [
-              {
-                name: "Estándar",
-                sku: "",
-                price_cents: p.base_price_cents,
-                stock_quantity: 0,
-              },
-            ];
-      for (const v of variants) {
-        const price = ((v.price_cents ?? p.base_price_cents) / 100).toFixed(2);
-        const cols = [
-          cat,
-          p.name,
-          price,
-          p.status,
-          v.name,
-          v.sku ?? "",
-          String(v.stock_quantity),
-        ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
-        lines.push(cols.join(","));
-      }
-    }
-
-    const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+    const blob = new Blob([exportProductCsv(filteredProducts)], {
       type: "text/csv;charset=utf-8;",
     });
     const url = URL.createObjectURL(blob);
@@ -311,10 +273,10 @@ export function ProductsManager({
         </div>
         <div className="px-4 py-3.5">
           <p className="text-xs font-medium text-[#616161]">
-            Stock crítico o agotado (≤ 2)
+            Variantes con stock bajo (≤ {LOW_STOCK_LIMIT})
           </p>
           <p className="mt-1 text-lg font-semibold text-[#b91c1c]">
-            {metrics.lowOrZeroCount} productos
+            {metrics.lowOrZeroCount} variantes
           </p>
         </div>
       </div>
@@ -564,7 +526,7 @@ export function ProductsManager({
                       <td className="px-3 py-2.5">
                         <span
                           className={cn(
-                            totalStock <= 2
+                            product.variants.some(isLowStock)
                               ? "font-medium text-[#b91c1c]"
                               : "text-[#303030]"
                           )}
@@ -587,15 +549,17 @@ export function ProductsManager({
                         {formatPen(product.base_price_cents)}
                       </td>
                       <td className="px-3 py-2.5 text-right">
-                        <Link
-                          href={`/producto/${product.slug}`}
-                          target="_blank"
-                          title="Ver en tienda"
-                          aria-label={`Ver ${product.name} en la tienda`}
-                          className="inline-flex size-8 items-center justify-center rounded-md text-[#616161] hover:bg-[#ebebeb] hover:text-[#1a1a1a]"
-                        >
-                          <Eye className="size-4" />
-                        </Link>
+                        {product.status === "active" ? (
+                          <Link
+                            href={`/producto/${product.slug}`}
+                            target="_blank"
+                            title="Ver en tienda"
+                            aria-label={`Ver ${product.name} en la tienda`}
+                            className="inline-flex size-8 items-center justify-center rounded-md text-[#616161] hover:bg-[#ebebeb] hover:text-[#1a1a1a]"
+                          >
+                            <Eye className="size-4" />
+                          </Link>
+                        ) : null}
                       </td>
                     </tr>
                   );
@@ -655,7 +619,7 @@ export function ProductsManager({
             className="fixed inset-0 bg-black/40 cursor-pointer"
           />
 
-          <div className="relative z-10 w-full max-w-lg rounded-xl border border-[#e3e3e3] bg-white p-6 shadow-xl">
+          <div className="relative z-10 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#e3e3e3] bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#ebebeb] pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="size-4 text-[#1a1a1a]" />
@@ -674,10 +638,10 @@ export function ProductsManager({
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-[#616161]">
-              Sube un archivo <code>.csv</code> con columnas como{" "}
-              <code>CATEGORÍA</code>, <code>PRODUCTO</code>,{" "}
-              <code>PRECIO (S/)</code> y <code>STOCK</code> (o descarga nuestra
-              plantilla de ejemplo).
+              Sube un CSV en UTF-8 de hasta {MAX_CSV_ROWS} filas y {MAX_CSV_BYTES / 1024} KB.
+              Si lo divides, conserva juntas las variantes de cada producto y repite
+              el encabezado. Para actualizar productos, conserva sus identificadores.
+              Las celdas opcionales vacías mantienen el valor existente.
             </p>
 
             <form action={csvFormAction} className="mt-4 space-y-4">
@@ -685,6 +649,12 @@ export function ProductsManager({
                 name="file"
                 type="file"
                 accept=".csv,text/csv"
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const size = input.files?.[0]?.size ?? 0;
+                  input.setCustomValidity(size > MAX_CSV_BYTES ? "El archivo supera los 950 KB." : "");
+                  input.reportValidity();
+                }}
                 required
                 className="block w-full rounded-lg border border-dashed border-[#c9c9c9] bg-[#fafafa] p-4 text-xs text-[#303030] file:mr-3 file:rounded-md file:border-0 file:bg-[#1a1a1a] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white cursor-pointer"
               />

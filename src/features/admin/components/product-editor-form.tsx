@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -150,7 +149,14 @@ function VariantInlineRow({
             <span className="text-[#166534]">{updState.success}</span>
           ) : null}
         </div>
-        <form action={delAction}>
+        <form
+          action={delAction}
+          onSubmit={(event) => {
+            if (!window.confirm(`¿Eliminar la variante «${variant.name}»? Esta acción es irreversible.`)) {
+              event.preventDefault();
+            }
+          }}
+        >
           <input type="hidden" name="variantId" value={variant.id} />
           <button
             type="submit"
@@ -171,7 +177,6 @@ export function ProductEditorForm({
   categories,
   product,
 }: ProductEditorFormProps) {
-  const router = useRouter();
   const isEdit = mode === "edit" && Boolean(product);
 
   const [formState, formAction, isSaving] = useActionState(
@@ -227,7 +232,7 @@ export function ProductEditorForm({
         </div>
 
         <div className="flex items-center gap-2">
-          {isEdit && product ? (
+          {isEdit && product?.status === "active" ? (
             <Link
               href={`/producto/${product.slug}`}
               target="_blank"
@@ -754,9 +759,11 @@ export function ProductEditorForm({
                 Esta acción eliminará el producto y sus variantes de la tienda.
               </p>
               <form
-                action={async (fd) => {
-                  deleteAction(fd);
-                  router.push("/admin/productos");
+                action={deleteAction}
+                onSubmit={(event) => {
+                  if (!window.confirm(`¿Eliminar «${product.name}» y todas sus variantes? Esta acción es irreversible.`)) {
+                    event.preventDefault();
+                  }
                 }}
                 className="mt-3"
               >
@@ -771,7 +778,7 @@ export function ProductEditorForm({
                 </button>
               </form>
               {deleteState.error ? (
-                <p className="mt-2 text-xs text-destructive">
+                <p role="alert" className="mt-2 text-xs text-destructive">
                   {deleteState.error}
                 </p>
               ) : null}

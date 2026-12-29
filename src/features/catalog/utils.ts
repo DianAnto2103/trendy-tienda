@@ -1,3 +1,5 @@
+import type { ProductVariantRow } from "@/types/database";
+
 const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   labios: "/images/categories/labios.jpg",
   rostro: "/images/categories/rostro.jpg",
@@ -19,4 +21,13 @@ export function formatPen(cents: number): string {
     style: "currency",
     currency: "PEN",
   }).format(cents / 100);
+}
+
+export function defaultVariant(variants: ProductVariantRow[]) {
+  return variants.find((v) => v.stock_quantity > 0) ?? variants[0] ?? null;
+}
+
+export function productHref(slug: string, variantId?: string) {
+  const path = `/producto/${encodeURIComponent(slug)}`;
+  return variantId ? `${path}?variante=${encodeURIComponent(variantId)}` : path;
 }

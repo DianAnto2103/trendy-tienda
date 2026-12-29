@@ -277,6 +277,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      save_catalog_product: {
+        Args: { p_product: Json; p_variants: Json[]; p_create_only: boolean };
+        Returns: string;
+      };
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
