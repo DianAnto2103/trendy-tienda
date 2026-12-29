@@ -1,7 +1,12 @@
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { defaultVariant, formatPen, resolveProductImage } from "@/features/catalog/utils";
+import {
+  defaultVariant,
+  formatPen,
+  resolveProductImage,
+  resolveProductMedia,
+} from "@/features/catalog/utils";
 import { previewCategories, previewProducts } from "./preview";
 import type {
   CategoryRow,
@@ -72,12 +77,14 @@ function assembleProducts(
 
   return products.map((product) => {
     const cat = product.category_id ? categoryById.get(product.category_id) : null;
+    const media = resolveProductMedia(product.slug, cat?.slug);
     return {
       ...product,
       category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : null,
       store: storeFor(cat?.slug),
       variants: variantsByProduct.get(product.id) ?? [],
-      imageUrl: resolveProductImage(cat?.slug),
+      imageUrl: media.imageUrl,
+      images: media.images.length > 0 ? media.images : undefined,
     };
   });
 }

@@ -203,7 +203,10 @@ export function ProductEditorForm({
   const [showAddVariantEdit, setShowAddVariantEdit] = useState(false);
 
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
-  const previewImageUrl = resolveProductImage(selectedCategory?.slug);
+  const previewImageUrl = resolveProductImage(
+    selectedCategory?.slug,
+    product?.slug
+  );
 
   return (
     <div className="mx-auto max-w-[1040px] space-y-5">

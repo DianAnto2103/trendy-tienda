@@ -472,7 +472,7 @@ export function ProductsManager({
                   const catSlug = product.category_id
                     ? categorySlugById.get(product.category_id)
                     : null;
-                  const thumbUrl = resolveProductImage(catSlug);
+                  const thumbUrl = resolveProductImage(catSlug, product.slug);
 
                   return (
                     <tr
