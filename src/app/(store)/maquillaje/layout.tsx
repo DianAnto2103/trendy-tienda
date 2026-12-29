@@ -1,6 +1,11 @@
+import { Suspense } from "react";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import {
+  AccountNavButton,
+  AccountNavFallback,
+} from "@/features/auth/components/account-nav-button";
 import {
   ANNOUNCEMENT_CONFIG,
   FOOTER_COLUMNS,
@@ -27,6 +32,11 @@ export default function StoreLayout({
         navItems={PRIMARY_NAV_ITEMS}
         socialLinks={SOCIAL_LINKS}
         searchSuggestions={SEARCH_SUGGESTIONS}
+        accountSlot={
+          <Suspense fallback={<AccountNavFallback />}>
+            <AccountNavButton />
+          </Suspense>
+        }
       />
 
       <main className="flex-1">{children}</main>

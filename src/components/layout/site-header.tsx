@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { MobileDrawer } from "@/components/layout/mobile-drawer";
@@ -14,6 +15,7 @@ interface SiteHeaderProps {
   searchSuggestions: string[];
   homeHref?: string;
   categoriesHref?: string;
+  accountSlot?: ReactNode;
 }
 
 export function SiteHeader({
@@ -22,6 +24,7 @@ export function SiteHeader({
   searchSuggestions,
   homeHref = "#inicio",
   categoriesHref = "#categorias",
+  accountSlot,
 }: SiteHeaderProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -73,17 +76,16 @@ export function SiteHeader({
               <Search className="size-[19px]" strokeWidth={1.6} />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setIsSearchOpen(false);
-                showUpcomingNotice("Mi cuenta");
-              }}
-              aria-label="Cuenta de usuario"
-              className="inline-flex size-9 sm:size-10 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-            >
-              <User className="size-[19px]" strokeWidth={1.6} />
-            </button>
+            {accountSlot ?? (
+              <Link
+                href="/login"
+                onClick={() => setIsSearchOpen(false)}
+                aria-label="Cuenta de usuario"
+                className="inline-flex size-9 sm:size-10 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <User className="size-[19px]" strokeWidth={1.6} />
+              </Link>
+            )}
 
             <button
               type="button"
