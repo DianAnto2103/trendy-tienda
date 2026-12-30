@@ -32,6 +32,7 @@ const PAGE_SIZE = 16;
 // Orden editorial de Shopify por sección. Las demás referencias conservan el orden de Supabase.
 const sections = new Map(Object.entries(catalogOrder));
 const descriptions = new Map([
+  ["baby-kids", "Cuidado y protección para los más pequeños."],
   ["labios", "Labiales, glosses y tratamientos para labios en tus tonos favoritos."],
   ["rostro", "Rubores, polvos e iluminadores para el rostro."],
   ["ojos", "Máscaras de pestañas y herramientas para realzar tu mirada."],
@@ -77,12 +78,12 @@ async function CatalogContent({ searchParams }: Props) {
 
   const products = categorySlug ? matching.filter((product) => inCategory(product, categorySlug)) : matching;
   const categories = storefrontCategories
-    .filter((item) => allCategories.some((cat) => cat.slug === item.slug))
+    .filter((item) => allCategories.some((cat) => cat.slug === item.slug) || item.slug === "baby-kids")
     .map(({ slug, name, store }) => ({
       slug, name, store,
       matches: !collection || slug === categorySlug || matching.some((p) => inCategory(p, slug)),
     }));
-  const category = allCategories.find((item) => item.slug === categorySlug);
+  const category = categories.find((item) => item.slug === categorySlug) ?? allCategories.find((item) => item.slug === categorySlug);
   const shop = store === "store" ? "Trendy Store" : store === "collection" ? "Trendy Collection" : "Trendy";
   const section = collection && COLLECTIONS.get(collection);
   const heading = query ? `Resultados para “${query}”` : category?.name || section || (store ? `Catálogo ${shop}` : "Todo el catálogo");
@@ -133,8 +134,8 @@ async function CatalogContent({ searchParams }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] scroll-mt-[104px] sm:scroll-mt-[118px] px-[15px] pb-14 pt-6 text-[#121212] min-[750px]:px-[50px] min-[750px]:pt-9">
-      <nav aria-label="Ruta de navegación" className="hidden flex-wrap items-center gap-2 text-xs text-ink-muted min-[750px]:flex">
+    <div className="trendy-width scroll-mt-24 pb-[var(--section-padding)] pt-[25px]">
+      <nav aria-label="Ruta de navegación" className="sr-only focus-within:not-sr-only focus-within:flex focus-within:gap-2">
         <Link className="hover:underline" href="/">Inicio</Link>
         {store ? <>
           <ChevronRight aria-hidden className="size-3.5" />
@@ -147,9 +148,9 @@ async function CatalogContent({ searchParams }: Props) {
           <Link className="hover:underline" href={`${baseHref}${store ? "&" : "?"}coleccion=${collection}`}>{section}</Link>
         </> : null}
       </nav>
-      <div className="mb-4 min-[750px]:my-8">
-        <h1 className="max-w-full break-words text-[30px] font-semibold leading-tight tracking-[.02em] min-[750px]:text-[40px]">{heading}</h1>
-        {description && <p className="mt-3 text-[15px] leading-relaxed tracking-wide text-[#121212]/75 min-[750px]:text-base">{description}</p>}
+      <div className="mb-[42px] min-[750px]:mb-14">
+        <h1 className="trendy-title">{heading}</h1>
+        {description && <p className="mt-[25px] text-base leading-[1.5] text-ink-muted min-[750px]:max-w-2/3 min-[750px]:text-lg">{description}</p>}
       </div>
 
       <CatalogControls key={params.toString()} count={results.length} stock={[inStock, priced.length - inStock]} categories={categories} />
@@ -161,7 +162,7 @@ async function CatalogContent({ searchParams }: Props) {
           <Link href={baseHref} className="mt-6 inline-block rounded-md bg-wine px-5 py-3 text-sm font-medium text-white hover:bg-wine-hover">Limpiar filtros</Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-9 min-[990px]:grid-cols-4 min-[990px]:gap-x-7 min-[990px]:gap-y-12">
+        <div className="trendy-grid">
           {results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((product) => (
             <ProductCard key={product.initialVariantId ?? product.id} product={product} />
           ))}
@@ -169,12 +170,12 @@ async function CatalogContent({ searchParams }: Props) {
       )}
 
       {pages > 1 ? (
-        <nav aria-label="Páginas del catálogo" className="mt-12 flex items-center justify-center gap-1 border-t pt-6">
-          {page > 1 && <Link className="grid size-10 place-items-center text-wine" href={pageLink(page - 1)} aria-label="Página anterior"><ChevronLeft className="size-5" /></Link>}
+        <nav aria-label="Páginas del catálogo" className="mt-10 flex items-center justify-center gap-1">
+          {page > 1 && <Link className="grid size-11 place-items-center text-ink" href={pageLink(page - 1)} aria-label="Página anterior"><ChevronLeft className="size-5" /></Link>}
           {Array.from({ length: Math.min(5, pages) }, (_, i) => Math.max(1, Math.min(page - 2, pages - 4)) + i).map((n) => (
-            <Link key={n} href={pageLink(n)} aria-current={page === n ? "page" : undefined} aria-label={`Página ${n}`} className={cn("grid size-10 place-items-center rounded-full text-sm", page === n ? "bg-wine text-white" : "text-wine hover:bg-blush")}>{n}</Link>
+            <Link key={n} href={pageLink(n)} aria-current={page === n ? "page" : undefined} aria-label={`Página ${n}`} className={cn("grid size-11 place-items-center text-sm hover:underline underline-offset-[9px]", page === n ? "underline text-ink" : "text-ink-muted")}>{n}</Link>
           ))}
-          {page < pages && <Link className="grid size-10 place-items-center text-wine" href={pageLink(page + 1)} aria-label="Página siguiente"><ChevronRight className="size-5" /></Link>}
+          {page < pages && <Link className="grid size-11 place-items-center text-ink" href={pageLink(page + 1)} aria-label="Página siguiente"><ChevronRight className="size-5" /></Link>}
         </nav>
       ) : null}
     </div>

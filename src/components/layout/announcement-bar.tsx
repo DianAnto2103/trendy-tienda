@@ -8,17 +8,17 @@ interface AnnouncementBarProps {
 
 export function AnnouncementBar({ config, socialLinks }: AnnouncementBarProps) {
   return (
-    <div className="bg-blush border-b border-border/70">
-      <div className="mx-auto grid min-h-[38px] max-w-[1600px] grid-cols-1 items-center px-4 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:px-[30px]">
-        <div className="hidden sm:flex items-center">
+    <div role="region" aria-label="Anuncio" className="border-b border-wine/[.08] bg-blush">
+      <div className="mx-auto grid min-h-[38px] max-w-[1600px] grid-cols-1 items-center px-4 py-1.5 min-[990px]:grid-cols-[1fr_auto_1fr] min-[990px]:px-[26px]">
+        <div className="hidden min-[990px]:flex items-center">
           <SocialLinks links={socialLinks} iconClassName="size-[15px]" />
         </div>
 
-        <p className="text-center text-[0.75rem] font-semibold tracking-[0.06em] text-wine sm:text-[0.8rem]">
+        <p className="text-center text-xs font-semibold leading-[1.3] tracking-[1px] text-wine min-[750px]:text-[13px]">
           {config.message}
         </p>
 
-        <div className="hidden sm:block" aria-hidden="true" />
+        <div className="hidden min-[990px]:block" aria-hidden="true" />
       </div>
     </div>
   );

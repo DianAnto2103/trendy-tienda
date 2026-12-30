@@ -24,6 +24,10 @@ Cada opción conserva el precio efectivo, el precio de referencia, la foto y las
 
 La sección `photos` identifica imágenes públicas de Shopify disponibles en `public/images/shopify/tonos`. La sección `unrelatedImages` evita reutilizar fotos antiguas que corresponden a otro artículo. Una foto propia subida desde el administrador tiene prioridad. Para añadir una variante a una familia existente se indica su slug, tono y, cuando corresponda, tamaño. Los grupos y las fotos se mantienen de forma manual.
 
+El listado de administración permite filtrar referencias sin foto. Se usa el mismo criterio que en la tienda, con prioridad para fotos propias de Supabase y coincidencias exactas de variante. Los campos públicos de cada tono se muestran en su ficha. Las etiquetas internas de organización no se incluyen en las características.
+
+Para previsualizar la sincronización de fotos se puede ejecutar `node scripts/sync-catalog-images.mjs --dry-run`. Al ejecutar el script sin esa opción se añaden solo coincidencias exactas y se omiten productos que ya tienen fotos propias. La sincronización no elimina archivos ni reemplaza las fotos administradas manualmente.
+
 ### Guardado del catálogo
 
 Aplicar las migraciones en orden antes de activar la nueva versión. La migración

@@ -1,13 +1,16 @@
 import { cache } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import productCopy from "@/data/product-copy.json";
+import { publicAttributes } from "./attributes";
+import { productMedia } from "./product-media";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { displayNames, groupProducts, selectedVariant, withVariantPhoto, type CatalogVariant } from "./variant-groups";
+import { displayNames, groupProducts, selectedVariant, type CatalogVariant } from "./variant-groups";
 import { formatPen, resolveProductImage } from "@/features/catalog/utils";
 import { inCategory, inCollection, merchandising, storeFor, type Store } from "./taxonomy";
 import { previewCategories, previewProducts } from "./preview";
 import type {
   CategoryRow,
+  ProductImageRow,
   ProductRow,
   ProductVariantRow,
 } from "@/types/database";
@@ -56,13 +59,12 @@ export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => 
   return data.map((row) => ({ ...row, store: storeFor(row.slug) }));
 });
 
-type ImageRow = { product_id: string; variant_id: string | null; url: string; is_primary: boolean; sort_order: number };
+type ImageRow = Pick<ProductImageRow, "product_id" | "variant_id" | "url" | "is_primary" | "sort_order">;
 
 async function fetchImages(): Promise<ImageRow[]> {
-  // product_images aún no figura en types/database.ts
-  const supabase = (await createSupabaseServerClient()) as unknown as SupabaseClient;
+  const supabase = await createSupabaseServerClient();
   // Supabase entrega como máximo 1000 filas por consulta: se leen por tandas.
-  const data: unknown[] = [];
+  const data: ImageRow[] = [];
   for (let from = 0; ; from += 1000) {
     const page = await supabase
       .from("product_images")
@@ -77,19 +79,7 @@ async function fetchImages(): Promise<ImageRow[]> {
     data.push(...page.data);
     if (page.data.length < 1000) break;
   }
-  // Solo rutas locales o de Supabase Storage: next/image rechaza otros dominios.
-  return (data as unknown as ImageRow[]).filter(
-    (row) => {
-      if (row.url.startsWith("/images/")) return true;
-      try {
-        const url = new URL(row.url);
-        return url.protocol === "https:" && url.hostname.endsWith(".supabase.co")
-          && url.pathname.startsWith("/storage/v1/object/public/");
-      } catch {
-        return false;
-      }
-    }
-  );
+  return data;
 }
 
 function assembleProducts(
@@ -106,29 +96,23 @@ function assembleProducts(
     variantsByProduct.set(variant.product_id, list);
   }
 
+  const imagesByProduct = new Map<string, ImageRow[]>();
+  for (const image of images) {
+    const list = imagesByProduct.get(image.product_id) ?? [];
+    list.push(image);
+    imagesByProduct.set(image.product_id, list);
+  }
   return products.map(({ attributes, ...product }) => {
     const cat = product.category_id ? categoryById.get(product.category_id) : null;
-    const photos = images.filter((image) => image.product_id === product.id);
-    const main = photos.find((image) => image.is_primary && !image.variant_id)
-      ?? photos.find((image) => !image.variant_id) ?? photos[0];
-    const rest = photos.filter((image) => image !== main);
-    const assembled = withVariantPhoto({
+    return {
       ...product,
+      attributes: publicAttributes(attributes),
       ...merchandising(attributes),
+      ...productMedia(product.slug, imagesByProduct.get(product.id)),
       category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : null,
       store: storeFor(cat?.slug),
       variants: variantsByProduct.get(product.id) ?? [],
-      imageUrl: main?.url ?? "/images/catalog/sin-foto.svg",
-      images: rest.map((image) => image.url),
-      variantImages: Object.fromEntries(
-        photos.flatMap((image) => (image.variant_id ? [[image.variant_id, image.url]] : []))
-      ),
-    });
-    // Sin foto propia: se usa la local solo si el slug coincide exactamente.
-    const local = previewProducts.find((item) => item.slug === product.slug);
-    return !main && local && assembled.imageUrl === "/images/catalog/sin-foto.svg"
-      ? { ...assembled, imageUrl: local.imageUrl, images: local.images }
-      : assembled;
+    };
   });
 }
 
@@ -153,6 +137,8 @@ function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
     const content = normalize([
       names?.productName, names?.variantName,
       product.name, product.vendor, product.short_description, product.category?.name,
+      product.attributes?.finish, product.attributes?.coverage, product.attributes?.size,
+      ...(product.attributes?.benefits ?? []), ...(product.attributes?.skinTypes ?? []),
       ...product.variants.map((v) => v.name),
     ].join(" "));
     return words.every((word) => content.includes(word));
@@ -175,6 +161,17 @@ function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
     });
   }
   return items;
+}
+
+// Solo para fichas existentes sin descripción. Nunca incorpora inventario o precios.
+const copyBySlug = new Map(productCopy.flatMap((entry) => entry.slugs.map((slug) => [slug, entry] as const)));
+function withProductCopy(product: PublicProduct): PublicProduct {
+  const local = copyBySlug.get(product.slug);
+  return {
+    ...product,
+    vendor: product.vendor || local?.vendor,
+    description: product.description?.trim() || local?.description || null,
+  };
 }
 
 const readCatalog = cache(async (): Promise<PublicProduct[]> => {
@@ -215,6 +212,7 @@ function relatedProducts(product: PublicProduct, options: PublicProduct[]) {
     other.status === "active" && other.id !== product.id && other.store === product.store
   );
   candidates.sort((a, b) =>
+    Number(!b.imageUrl.endsWith("/sin-foto.svg")) - Number(!a.imageUrl.endsWith("/sin-foto.svg")) ||
     Number(b.category_id === product.category_id) - Number(a.category_id === product.category_id)
   );
   return candidates.slice(0, 4);
@@ -225,7 +223,7 @@ export const getPublicProductBySlug = cache(async (slug: string) => {
   const original = rows.find((row) => row.slug === slug && row.status === "active");
   if (!original) return { product: null, related: [] };
 
-  const catalog = groupProducts(rows.filter((row) => row.store === original.store && row.status === "active"));
+  const catalog = groupProducts(rows.filter((row) => row.store === original.store && row.status === "active").map(withProductCopy));
   const group = catalog.find((item) => item.id === original.id ||
     item.variants.some((v) => v.lots?.some((lot) => lot.product_id === original.id)));
   if (!group) return { product: null, related: [] };

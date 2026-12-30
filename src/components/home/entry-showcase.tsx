@@ -13,7 +13,7 @@ export function EntryShowcase({ banners }: EntryShowcaseProps) {
   return (
     <section id="inicio" aria-label="Selecciona tu espacio Trendy" className="bg-white">
       <h1 className="sr-only">Trendy Collection y Trendy Store</h1>
-      <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-y-1 px-[15px] pb-3 pt-[9px] min-[750px]:gap-y-2 min-[750px]:px-[50px] min-[750px]:pb-4 min-[750px]:pt-3 min-[990px]:grid-cols-2 min-[990px]:gap-x-7">
+      <div className="trendy-width grid grid-cols-1 gap-x-[var(--grid-gap-x)] gap-y-[var(--grid-gap-y)] pb-3 pt-[9px] min-[750px]:pb-4 min-[750px]:pt-[13px] min-[990px]:grid-cols-2">
         {banners.map((banner) => {
           const photos = (
             <>

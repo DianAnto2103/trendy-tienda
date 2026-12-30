@@ -13,6 +13,7 @@ import {
   ENTRY_NAV_ITEMS,
   FOOTER_COLUMNS,
   FOOTER_LEGAL_LINKS,
+  NEWSLETTER_CONFIG,
   SEARCH_SUGGESTIONS,
   SOCIAL_LINKS,
 } from "@/data/home";
@@ -25,7 +26,8 @@ const poppins = Poppins({
 
 export function StoreShell({ children, entry = false }: { children: ReactNode; entry?: boolean }) {
   return (
-    <div className={`${poppins.className} flex min-h-screen flex-col bg-background [--blush:#fff3ef] [--wine:#852c42]`}>
+    <div className={`${poppins.className} trendy-shop flex min-h-screen flex-col bg-white text-ink`}>
+      <a className="sr-only focus:not-sr-only focus:p-3" href="#contenido">Ir directamente al contenido</a>
       <AnnouncementBar
         config={isSupabaseConfigured() ? ANNOUNCEMENT_CONFIG : { message: "Vista previa · Compras y promociones simuladas" }}
         socialLinks={SOCIAL_LINKS}
@@ -45,12 +47,13 @@ export function StoreShell({ children, entry = false }: { children: ReactNode; e
         }
       />
 
-      <main className="flex-1">{children}</main>
+      <main id="contenido" className="flex-1 pt-[15px] min-[750px]:pt-5">{children}</main>
 
       {!entry ? (
         <SiteFooter
           columns={FOOTER_COLUMNS}
           socialLinks={SOCIAL_LINKS}
+          newsletter={NEWSLETTER_CONFIG}
           legalLinks={FOOTER_LEGAL_LINKS}
         />
       ) : null}

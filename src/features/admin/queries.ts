@@ -82,16 +82,12 @@ async function readProductImagesSafe(
   productId?: string
 ): Promise<ProductImageRow[]> {
   try {
-    const query = supabase
-      .from("product_images")
-      .select("*")
-      .order("is_primary", { ascending: false })
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true });
-    if (productId) query.eq("product_id", productId);
-    const { data, error } = await query;
-    if (error || !data) return [];
-    return data;
+    return await readRows<ProductImageRow>((from, to) => {
+      const query = supabase.from("product_images").select("*", { count: "exact" });
+      if (productId) query.eq("product_id", productId);
+      return query.order("is_primary", { ascending: false }).order("sort_order")
+        .order("created_at").order("id").range(from, to);
+    });
   } catch {
     return [];
   }

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -14,7 +15,7 @@ test("las secciones de Collection y Store conservan sus categorías y orden", ()
     .map((category) => category.slug)
     .filter((slug) => storeFor(slug) === store);
   assert.deepEqual(slugs("collection"), ["labios", "rostro", "ojos", "skincare", "fragancias", "especiales"]);
-  assert.deepEqual(slugs("store"), ["salud-y-cuidado-personal", "juguetes", "ropa-y-calzado"]);
+  assert.deepEqual(slugs("store"), ["baby-kids", "salud-y-cuidado-personal", "juguetes", "ropa-y-calzado"]);
   assert.equal(storeFor(storeCatalog), "store");
   assert.equal(storeFor("sets"), "collection");
   assert.equal(inCategory({ store: "store" }, "catalogo-trendy-collections"), false);
@@ -45,4 +46,17 @@ test("SALE y 50% OFF reflejan el precio que se agrega a la bolsa", () => {
   assert.equal(inCollection(milk, "50-off", 12000), false);
   assert.equal(inCollection({ ...elf, collections: ["sale"] }, "sale", 6500), false);
   assert.equal(inCollection({ compare_at_price_cents: null }, "50-off", 0), false);
+});
+
+test("Baby Kids incluye la referencia infantil de Store sin cambiar su categoría original", () => {
+  const item = { slug: "off-repelente-para-la-piel-de-ninos-en-spray-118-ml", store: "store", category: { slug: "salud-y-cuidado-personal" } };
+  assert.ok(inCategory(item, "baby-kids"));
+  assert.ok(inCategory(item, "salud-y-cuidado-personal"));
+  assert.equal(inCategory({ ...item, store: "collection" }, "baby-kids"), false);
+});
+
+test("cada categoría pública tiene una portada local", () => {
+  for (const { name, image } of storefrontCategories) {
+    assert.ok(existsSync(new URL(`../public/images/${image}.jpg`, import.meta.url)), name);
+  }
 });

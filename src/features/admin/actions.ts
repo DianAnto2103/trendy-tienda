@@ -712,7 +712,7 @@ export async function uploadProductImageAction(
     await adminClient.storage.from(PRODUCT_IMAGES_BUCKET).remove([storagePath]);
     return {
       error:
-        "Falta ejecutar la migración SQL 202612290004_product_images_storage.sql en Supabase.",
+        "Falta ejecutar la migración SQL 202612290005_product_images_storage.sql en Supabase.",
     };
   }
 
@@ -753,24 +753,23 @@ export async function setPrimaryProductImageAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error: resetErr } = await supabase
-    .from("product_images")
-    .update({ is_primary: false })
-    .eq("product_id", productId);
-
-  if (resetErr) {
-    return { error: "No se pudo actualizar la imagen principal." };
-  }
-
-  const { error: setErr } = await supabase
+  // Conservar la portada previa si la foto solicitada ya no existe.
+  const { data: selected, error: setErr } = await supabase
     .from("product_images")
     .update({ is_primary: true })
     .eq("id", imageId)
-    .eq("product_id", productId);
+    .eq("product_id", productId)
+    .select("id")
+    .maybeSingle();
+  if (setErr || !selected) return { error: "No se pudo marcar la imagen como principal." };
 
-  if (setErr) {
-    return { error: "No se pudo marcar la imagen como principal." };
-  }
+  const { error: resetErr } = await supabase
+    .from("product_images")
+    .update({ is_primary: false })
+    .eq("product_id", productId)
+    .neq("id", imageId)
+    .eq("is_primary", true);
+  if (resetErr) return { error: "No se pudo desmarcar la portada anterior." };
 
   revalidateAdminCatalog();
   revalidatePath(`/admin/productos/${productId}`);
@@ -803,18 +802,25 @@ export async function deleteProductImageAction(
     return { error: "No se encontró la imagen." };
   }
 
-  await adminClient.storage
-    .from(PRODUCT_IMAGES_BUCKET)
-    .remove([row.storage_path]);
-
-  const { error: delErr } = await adminClient
+  // Eliminar la referencia solo si sigue perteneciendo al producto seleccionado.
+  const { error: delErr, data: deleted } = await adminClient
     .from("product_images")
     .delete()
-    .eq("id", imageId);
+    .eq("id", imageId)
+    .eq("product_id", productId)
+    .select("id")
+    .maybeSingle();
 
-  if (delErr) {
+  if (delErr || !deleted) {
     return { error: "No se pudo eliminar la imagen." };
   }
+
+  // Las rutas lógicas del importador antiguo pueden apuntar a imágenes compartidas.
+  const ownPath = row.storage_path.startsWith(`products/${productId}/`) ||
+    row.storage_path.startsWith(`catalog/${productId}/`);
+  const storageResult = ownPath
+    ? await adminClient.storage.from(PRODUCT_IMAGES_BUCKET).remove([row.storage_path])
+    : null;
 
   if (row.is_primary) {
     const { data: nextImg } = await adminClient
@@ -836,5 +842,6 @@ export async function deleteProductImageAction(
 
   revalidateAdminCatalog();
   revalidatePath(`/admin/productos/${productId}`);
+  if (storageResult?.error) return { error: "Imagen desvinculada. No se pudo retirar el archivo de Storage." };
   return { success: "Imagen eliminada." };
 }

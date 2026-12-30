@@ -94,3 +94,21 @@ export function parseAttributesFromForm(formData: FormData): ProductAttributes {
 export function hasAttributes(attributes?: ProductAttributes | null): boolean {
   return Boolean(attributes && Object.keys(attributes).some((key) => ATTRIBUTE_KEYS.includes(key)));
 }
+
+// Seleccionar solo campos públicos, sin las etiquetas de organización interna.
+export function publicAttributes(raw: unknown): ProductAttributes | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const fields = raw as Record<string, unknown>;
+  const result: ProductAttributes = {};
+  for (const key of ["finish", "coverage", "size", "ingredients", "howToUse"] as const) {
+    const value = fields[key];
+    if (typeof value === "string" && value.trim()) result[key] = value.trim();
+  }
+  for (const key of ["skinTypes", "benefits", "certifications"] as const) {
+    const value = fields[key];
+    if (!Array.isArray(value)) continue;
+    const items = value.filter((item): item is string => typeof item === "string" && !!item.trim());
+    if (items.length) result[key] = [...new Set(items)];
+  }
+  return hasAttributes(result) ? result : null;
+}

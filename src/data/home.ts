@@ -29,17 +29,15 @@ export const SOCIAL_LINKS: SocialLink[] = [
 ];
 
 export const ENTRY_NAV_ITEMS: NavItem[] = [
-  { id: "collection", label: "Trendy Collection", href: "/maquillaje" },
-  { id: "store", label: "Trendy Store", href: "/store" },
+  { id: "inicio", label: "Inicio", href: "/" },
   { id: "catalogo-collection", label: "Catálogo Trendy Collection", href: "/catalogo?tienda=collection" },
   { id: "catalogo-store", label: "Catálogo Trendy Store", href: "/catalogo?tienda=store" },
-  { id: "catalogo", label: "Todo el catálogo", href: "/catalogo" },
-  { id: "nuevos", label: "Novedades", href: "/catalogo?tienda=collection&coleccion=nuevos-productos" },
   { id: "best-sellers", label: "Best Sellers", href: "/catalogo?tienda=collection&coleccion=best-sellers" },
-  { id: "sets", label: "Sets", href: "/catalogo?tienda=collection&coleccion=sets" },
-  { id: "sale", label: "Sale", href: "/catalogo?tienda=collection&coleccion=sale", accent: true },
-  { id: "50-off", label: "50% OFF", href: "/catalogo?tienda=collection&coleccion=50-off", accent: true },
-  { id: "contacto", label: "Contacto", href: "/maquillaje#contacto" },
+  { id: "nuevos", label: "Nuevos productos", href: "/catalogo?tienda=collection&coleccion=nuevos-productos" },
+  { id: "sets", label: "SETS", href: "/catalogo?tienda=collection&coleccion=sets" },
+  { id: "sale", label: "SALE", href: "/catalogo?tienda=collection&coleccion=sale" },
+  { id: "50-off", label: "50% OFF", href: "/catalogo?tienda=collection&coleccion=50-off" },
+  { id: "contacto", label: "Contacto", href: "#contacto" },
 ];
 
 export const SEARCH_SUGGESTIONS = ["Labios", "Rostro", "Skincare", "Fragancias", "Calzado"];
@@ -164,45 +162,52 @@ export const BRAND_VALUES: BrandValueItem[] = [
 
 const shopUrl = "https://trendy-collection-1mk859qi.myshopify.com";
 
+export const contactEmail = "trendycollectionpe@gmail.com";
+
+export const FOOTER_LEGAL_LINKS: FooterLinkItem[] = [
+  { label: "Política de privacidad", href: shopUrl + "/policies/privacy-policy" },
+  { label: "Política de reembolso", href: shopUrl + "/policies/refund-policy" },
+  { label: "Política de envío", href: shopUrl + "/policies/shipping-policy" },
+  { label: "Términos del servicio", href: shopUrl + "/policies/terms-of-service" },
+  { label: "Información de contacto", href: shopUrl + "/policies/contact-information" },
+  { label: "Aviso legal", href: shopUrl + "/policies/legal-notice" },
+];
+
 export const FOOTER_COLUMNS: FooterColumn[] = [
   {
-    id: "explorar",
-    title: "Explora",
-    links: [
-      { label: "Trendy Collection", href: "/maquillaje" },
-      { label: "Trendy Store", href: "/store" },
-      { label: "Todo el catálogo", href: "/catalogo" },
-    ],
+    id: "sobre",
+    title: "Sobre Trendy",
+    paragraphs: ["Tu destino favorito para descubrir maquillaje, belleza, cuidado personal y mucho más. Encuentra productos que te encantan y disfruta de una experiencia de compra única. 💗"],
   },
   {
     id: "atencion",
-    title: "Atención al cliente",
+    title: "Atención al Cliente",
+    paragraphs: ["¿Tienes dudas sobre tu compra? ¡Estamos para ayudarte!"],
     contactLinks: [
       { prefix: "WhatsApp", label: "+51 932 393 368", href: "https://wa.me/51932393368" },
-      { prefix: "Correo", label: "trendycollectionpe@gmail.com", href: "mailto:trendycollectionpe@gmail.com" },
+      { prefix: "Correo", label: contactEmail, href: "mailto:" + contactEmail },
     ],
   },
   {
     id: "envios",
     title: "Envíos y entregas",
-    paragraphs: ["Entregas en Lima por motorizado y envíos a provincias con Olva y Shalom."],
+    paragraphs: ["¡Recibe tus favoritos en todo el Perú!\nLima: delivery motorizado.\nProvincias: Shalom y Olva Courier.\nDisfruta de envío gratis desde S/ 300."],
+  },
+  {
+    id: "legal",
+    title: "Información legal",
     links: [
-      { label: "Política de envíos", href: shopUrl + "/policies/shipping-policy" },
+      { label: "Términos y condiciones", href: shopUrl + "/policies/terms-of-service" },
       { label: "Cambios y devoluciones", href: shopUrl + "/policies/refund-policy" },
+      { label: "Política de privacidad", href: shopUrl + "/policies/privacy-policy" },
+      { label: "Política de envíos", href: shopUrl + "/policies/shipping-policy" },
+      { label: "Libro de Reclamaciones", href: shopUrl + "/apps/consumidor/libro-de-reclamaciones" },
     ],
   },
 ];
 
 export const NEWSLETTER_CONFIG: NewsletterConfig = {
-  heading: "¡Únete al universo Trendy!",
-  subtitle: "Recibe novedades, lanzamientos y acceso anticipado a nuestras campañas.",
+  heading: "¡Únete al universo Trendy! 💗",
   placeholder: "Correo electrónico",
-  submitLabel: "Suscribirme al boletín",
-  successMessage: "Esta suscripción es una demostración visual.",
+  submitLabel: "Preparar solicitud por correo",
 };
-
-export const FOOTER_LEGAL_LINKS: FooterLinkItem[] = [
-  { label: "Privacidad", href: shopUrl + "/policies/privacy-policy" },
-  { label: "Términos y condiciones", href: shopUrl + "/policies/terms-of-service" },
-  { label: "Libro de reclamaciones", href: shopUrl + "/apps/consumidor/libro-de-reclamaciones" },
-];

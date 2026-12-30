@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 
 const sorting = [
   ["featured", "Más relevantes"],
@@ -87,11 +87,11 @@ export function CatalogControls({ categories, count, stock }: Props) {
   ].filter((tag) => tag.label);
 
   const field = "mt-2 h-11 w-full rounded-sm border border-black/30 bg-white px-3";
-  const select = "min-h-10 max-w-full min-w-0 cursor-pointer bg-transparent pr-1 hover:underline focus-visible:outline-wine";
+  const select = "h-10 w-full min-w-0 cursor-pointer appearance-none bg-transparent pr-5 hover:underline focus-visible:outline-wine";
   return (
-    <div className="mb-7 text-sm tracking-wide text-[#121212]/80">
+    <div className="mb-[15px] text-sm tracking-[.4px] text-ink-muted min-[750px]:mb-[27px]">
       <div className="flex items-center justify-between min-[750px]:hidden">
-        <button type="button" className="flex min-h-11 items-center gap-2" aria-haspopup="dialog"
+        <button type="button" className="flex min-h-10 items-center gap-2.5 text-[15px] tracking-[1px] text-ink" aria-haspopup="dialog"
           onClick={() => panel.current?.showModal()}>
           <SlidersHorizontal aria-hidden className="size-4" /> Filtrar y ordenar
         </button>
@@ -151,41 +151,41 @@ export function CatalogControls({ categories, count, stock }: Props) {
           </div>
           <div className="sticky bottom-0 mt-auto grid grid-cols-2 gap-4 border-t bg-white p-4">
             <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => { panel.current?.close(); reset(); }}>Borrar</button>
-            <button type="submit" className="min-h-11 bg-[#121212] text-white">Aplicar</button>
+            <button type="submit" className="min-h-11 bg-wine text-white">Aplicar</button>
           </div>
         </form>
       </dialog>
-      <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 min-[750px]:flex">
-        <span className="hidden md:inline">Filtrar</span>
-        <select className={select} value={store} aria-label="Tienda"
-          onChange={(event) => navigate(changeStore(event.target.value))}>
-          {storeOptions}
-        </select>
-        <select className={select} value={category} aria-label="Categoría"
-          onChange={(event) => navigate({ categoria: event.target.value })}>
-          {categoryOptions(store)}
-        </select>
-        <select className={select} value={availability} aria-label="Disponibilidad"
-          onChange={(event) => navigate({ disponibilidad: event.target.value })}>
-          {availabilityOptions(true)}
-        </select>
+      <div className="hidden min-h-10 flex-wrap items-center gap-x-5 min-[750px]:flex">
+        <button type="button" aria-label="Filtrar por tienda, categoría y más" aria-haspopup="dialog"
+          title="Tienda, categoría y más filtros" className="h-10 cursor-pointer text-ink/85 underline-offset-4 hover:underline"
+          onClick={() => panel.current?.showModal()}>Filtrar:</button>
+        <label className={"relative mr-[15px] " + (availability ? "w-[178px]" : "w-[123px]")}>
+          <select className={select} value={availability} aria-label="Disponibilidad"
+            onChange={(event) => navigate({ disponibilidad: event.target.value })}>
+            {availabilityOptions(true)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-0 top-3.5 size-3.5" />
+        </label>
         <button type="button" aria-expanded={priceOpen} aria-controls="filter-price"
           className="flex min-h-10 cursor-pointer items-center gap-2 hover:underline" onClick={() => setPriceOpen(!priceOpen)}>
-          Precio <ChevronDown className="size-4" />
+          Precio <ChevronDown className="size-3.5" />
         </button>
-        <label className="flex min-w-0 max-w-full items-center gap-2 xl:ml-auto">
-          <span className="hidden shrink-0 min-[1350px]:inline">Ordenar por</span>
-          <select className={select} value={params.get("orden") || "featured"} aria-label="Ordenar por"
+        <button type="button" aria-haspopup="dialog" className="hidden h-10 cursor-pointer items-center gap-2 hover:underline min-[1100px]:flex"
+          onClick={() => panel.current?.showModal()}>Categoría <ChevronDown className="size-3.5" /></button>
+        <label className="relative ml-auto flex min-w-0 items-center gap-5 min-[990px]:mr-[15px]">
+          <span className="hidden shrink-0 text-ink/85 min-[990px]:inline">Ordenar por:</span>
+          <select className={select + " max-w-[230px]"} value={params.get("orden") || "featured"} aria-label="Ordenar por"
             onChange={(event) => navigate({ orden: event.target.value })}>
             {sortOptions(store)}
           </select>
+          <ChevronDown className="pointer-events-none absolute right-0 top-3.5 size-3.5" />
         </label>
         {total}
       </div>
       <form
         id="filter-price"
         hidden={!priceOpen}
-        className="my-3 bg-blush p-4 max-[749px]:hidden"
+        className="my-3 bg-blush p-4 max-[750px]:hidden"
         onSubmit={(event) => {
           event.preventDefault();
           navigate(priceRange(new FormData(event.currentTarget)));
@@ -203,25 +203,17 @@ export function CatalogControls({ categories, count, stock }: Props) {
           <button type="button" className="h-11 cursor-pointer underline" onClick={() => { navigate({ desde: "", hasta: "" }); setPriceOpen(false); }}>Restablecer</button>
         </div>
       </form>
-      <div className="mt-3 flex flex-wrap items-center gap-3 max-[749px]:has-[:only-child]:mt-0">
-        <form role="search" className="hidden w-full max-w-xs items-center border-b border-black/20 min-[750px]:flex"
-          onSubmit={(event) => {
-            event.preventDefault();
-            navigate({ q: String(new FormData(event.currentTarget).get("q") || "").trim() });
-          }}>
-          <input type="search" name="q" defaultValue={query} placeholder="Buscar producto o tono" aria-label="Buscar en el catálogo" className="min-w-0 flex-1 py-2" />
-          <button type="submit" aria-label="Buscar" className="grid size-10 cursor-pointer place-items-center"><Search className="size-4" /></button>
-        </form>
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {tags.map((tag, i) => (
           <button type="button" key={i} className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-black/20 px-3 py-2 text-xs" onClick={tag.clear} aria-label={`Quitar filtro ${tag.label}`}>
             <span className="truncate">{tag.label}</span><X className="size-3" />
           </button>
         ))}
-        {params.has("coleccion") && (
+        {params.has("coleccion") && tags.length > 0 && (
           <button type="button" className="min-h-10 cursor-pointer underline underline-offset-4" onClick={() => navigate(changeStore(store))}>Ver catálogo completo</button>
         )}
-        {(tags.length > 0 || category) && (
-          <button type="button" className="min-h-10 cursor-pointer underline underline-offset-4 max-[749px]:hidden" onClick={reset}>Eliminar todos los filtros</button>
+        {tags.length > 0 && (
+          <button type="button" className="min-h-10 cursor-pointer underline underline-offset-4 max-[750px]:hidden" onClick={reset}>Eliminar todos los filtros</button>
         )}
       </div>
     </div>

@@ -60,11 +60,11 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
     <dialog
       ref={dialogRef}
       aria-label="Buscar en Trendy"
-      className="mx-auto my-0 max-h-[90dvh] w-full max-w-none overflow-y-auto bg-white p-0 text-ink backdrop:bg-ink/35 backdrop:backdrop-blur-[2px] animate-slide-down-soft"
+      className="mx-auto my-0 max-h-[90dvh] w-full max-w-none overflow-y-auto bg-blush p-0 text-wine backdrop:bg-wine/25 animate-slide-down-soft"
       onCancel={onClose}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="mx-auto max-w-3xl px-5 py-6 sm:py-9">
+      <div className="mx-auto max-w-[840px] px-[15px] py-4 min-[750px]:px-[50px] min-[750px]:py-9">
         <form
           role="search"
           onSubmit={(event) => {
@@ -72,28 +72,30 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
             onClose();
             router.push(href);
           }}
-          className="flex items-center gap-3 border-b border-wine/40 pb-3 focus-within:border-wine"
+          className="flex items-center gap-[6px]"
         >
-          <input
-            type="search"
-            value={query}
-            maxLength={100}
-            onChange={(event) => setQuery(event.target.value)}
-            autoComplete="off"
-            aria-label="Buscar productos"
-            placeholder="Buscar productos, marcas o tonos"
-            className="min-w-0 flex-1 py-2 text-base text-ink outline-none placeholder:text-ink-muted sm:text-xl"
-          />
-          <button type="submit" aria-label="Buscar" className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-wine hover:bg-blush">
-            <Search className="size-5" strokeWidth={1.6} />
-          </button>
-          <button type="button" aria-label="Cerrar búsqueda" onClick={onClose} className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full bg-blush text-wine hover:bg-blush-deep">
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <input
+              type="search"
+              value={query}
+              maxLength={100}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+              aria-label="Buscar productos"
+              placeholder="Búsqueda"
+              className="h-[47px] min-w-0 flex-1 border border-wine/60 pl-5 pr-12 text-base outline-wine placeholder:text-wine/80"
+            />
+            <button type="submit" aria-label="Buscar" className="absolute right-1 inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-wine hover:bg-blush">
+              <Search className="size-5" strokeWidth={1.6} />
+            </button>
+          </div>
+          <button type="button" aria-label="Cerrar búsqueda" onClick={onClose} className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-blush text-wine hover:bg-blush-deep">
             <X className="size-5" strokeWidth={1.6} />
           </button>
         </form>
 
-        {term.length < 2 ? (
-          <div className="mt-6">
+        {term.length === 1 && (
+          <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-[.14em] text-ink-muted">Explorar</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {suggestions.map((label) => (
@@ -108,8 +110,9 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
               ))}
             </div>
           </div>
-        ) : (
-          <div className="mt-5">
+        )}
+        {term.length >= 2 && (
+          <div className="border border-t-0 border-wine/30 bg-white p-3 min-[560px]:mr-[50px] min-[560px]:p-5">
             <p role="status" className="text-sm text-ink-muted">
               {!result ? "Buscando…"
                 : result.failed ? "No pudimos cargar las sugerencias. Prueba en el catálogo."
@@ -122,18 +125,18 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
                   <Link
                     href={productHref(product.slug, product.variantId)}
                     onClick={onClose}
-                    className="group flex items-center gap-4 py-3 text-sm hover:text-wine"
+                    className="group grid grid-cols-[56px_1fr] items-center gap-x-3 gap-y-1 py-3 text-sm hover:text-wine min-[560px]:grid-cols-[56px_1fr_auto]"
                   >
                     <Image
                       src={product.imageUrl}
                       width={56}
                       height={56}
                       unoptimized={product.imageUrl.startsWith("http")}
-                      className="size-14 shrink-0 object-contain"
+                      className="size-14 object-contain max-[560px]:row-span-2"
                       alt=""
                     />
-                    <span className="flex-1 font-medium">{product.name}</span>
-                    <span className="shrink-0 text-wine">{formatPen(product.priceCents)}</span>
+                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{product.name}</span>
+                    <span className="whitespace-nowrap text-wine">{formatPen(product.priceCents)}</span>
                   </Link>
                 </li>
               ))}

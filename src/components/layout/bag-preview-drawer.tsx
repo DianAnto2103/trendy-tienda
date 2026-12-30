@@ -21,7 +21,7 @@ export function BagPreviewDrawer({
 }: BagPreviewDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cart = useCart();
-  const items = cart?.items ?? [];
+  const items = cart?.lines ?? [];
   const subtotalCents = cart?.subtotalCents ?? 0;
   const verified = cart?.availability === "verified" || cart?.availability === "updated";
   const hasShortage = items.some((item) => item.quantity > item.maxStock);
@@ -51,7 +51,7 @@ export function BagPreviewDrawer({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="Bolsa de compras"
+      aria-label="Carrito de compras"
       onCancel={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -60,13 +60,13 @@ export function BagPreviewDrawer({
     >
       <div className="flex h-full min-h-[26rem] flex-col">
         <div className="flex min-h-16 items-center justify-between border-b border-border px-5">
-          <h2 className="font-serif text-lg font-medium text-wine">
-            Tu bolsa ({cart?.totalItems ?? 0})
+          <h2 className="text-2xl font-semibold text-ink">
+            Tu carrito ({cart?.totalItems ?? 0})
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar bolsa"
+            aria-label="Cerrar carrito"
             className="inline-flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-blush hover:text-wine focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <X className="size-5" strokeWidth={1.6} />
@@ -78,8 +78,8 @@ export function BagPreviewDrawer({
             <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-blush text-wine">
               <ShoppingBag className="size-7" strokeWidth={1.4} />
             </div>
-            <p className="font-serif text-xl font-medium text-foreground">
-              Tu bolsa está vacía
+            <p className="text-xl font-semibold text-foreground">
+              Tu carrito está vacío
             </p>
             <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-ink-muted">
               Explora nuestros productos y elige tus tonos favoritos para agregarlos aquí.
@@ -94,7 +94,7 @@ export function BagPreviewDrawer({
           </div>
         ) : (
           <>
-            <div role="status" className="bg-blush px-5 py-2 text-sm text-wine">
+            <div role="status" className="bg-blush px-5 py-2 text-xs text-wine">
               {cart?.availability === "failed" ? (
                 <>
                   No se pudieron verificar precios y existencias.{" "}
@@ -105,7 +105,7 @@ export function BagPreviewDrawer({
               ) : !verified ? "Verificando precios y existencias…"
                 : hasShortage ? "Revisa las cantidades o quita los productos agotados."
                 : preview ? "Vista previa del catálogo. Puedes simular la compra sin hacer pedidos ni pagos."
-                : cart?.availability === "updated" ? "Actualizamos tu bolsa con los datos del catálogo."
+                : cart?.availability === "updated" ? "Actualizamos tu carrito con los datos del catálogo."
                 : "Precios y existencias verificados."}
             </div>
             <div className="flex-1 divide-y divide-border overflow-y-auto px-5 py-3">
@@ -138,7 +138,7 @@ export function BagPreviewDrawer({
                         </Link>
                         <button
                           type="button"
-                          onClick={() => cart?.removeItem(item.variantId)}
+                          onClick={() => cart?.updateQuantity(item.variantId, 0)}
                           aria-label={`Quitar ${item.productName}, ${item.variantName}`}
                           className="text-ink-muted hover:text-destructive cursor-pointer"
                         >
@@ -164,7 +164,7 @@ export function BagPreviewDrawer({
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-between">
-                      <div className="inline-flex h-7 items-center rounded border border-border">
+                      <div className="inline-flex h-7 items-center border border-black/40">
                         <button
                           type="button"
                           aria-label={`Disminuir cantidad de ${item.productName}, ${item.variantName}`}
@@ -203,10 +203,10 @@ export function BagPreviewDrawer({
               ))}
             </div>
 
-            <div className="border-t border-border bg-nude/40 p-5 space-y-3">
+            <div className="border-t border-border bg-white p-5 space-y-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-ink-muted">Subtotal estimado</span>
-                <span className="font-serif text-xl font-medium text-wine">
+                <span className="text-xl font-semibold text-wine">
                   {verified && !hasShortage ? formatPen(subtotalCents) : "—"}
                 </span>
               </div>
@@ -214,7 +214,7 @@ export function BagPreviewDrawer({
                 <Link
                   href="/checkout"
                   onClick={onClose}
-                  className="flex h-11 w-full items-center justify-center rounded-md bg-wine text-sm font-medium text-primary-foreground transition-colors hover:bg-wine-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex h-11 w-full items-center justify-center bg-wine text-sm font-medium text-primary-foreground transition-colors hover:bg-wine-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   Simular compra
                 </Link>

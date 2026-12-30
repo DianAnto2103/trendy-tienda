@@ -19,7 +19,7 @@ export function BrandWordmark({
       aria-label="Trendy — Ir al inicio"
       className={cn(
         "inline-flex rounded-sm transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring",
-        size === "md" ? "w-[92px] sm:w-[100px]" : "w-36",
+        size === "md" ? "w-[100px]" : "w-36",
         className
       )}
     >

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import Image from "next/image";
+import { missingPhoto } from "@/features/catalog/product-media";
 import { ImagePlus, Star, Trash2, Upload } from "lucide-react";
 import {
   deleteProductImageAction,
@@ -121,6 +122,9 @@ export function ProductImagesUploader({
         </span>
       </div>
 
+      {images.length > 0 && !images.some((img) => img.url === fallbackImageUrl) && (
+        <p className="mt-3 text-xs text-wine">{fallbackImageUrl === missingPhoto ? "Falta una foto de esta referencia. Las imágenes importadas que corresponden a otro producto no se muestran en la tienda." : "La tienda usa la foto específica del tono. Al subir una foto propia tendrá prioridad."}</p>
+      )}
       {images.length > 0 ? (
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {images.map((img) => (
@@ -145,7 +149,7 @@ export function ProductImagesUploader({
           </div>
           <div className="text-xs text-[#616161]">
             <p className="font-medium text-[#1a1a1a]">
-              Usando imagen automática del catálogo
+              {fallbackImageUrl === missingPhoto ? "Falta una imagen del producto" : "Usando imagen automática del catálogo"}
             </p>
             <p className="mt-0.5 text-[11px]">
               Sube tus propias fotos abajo para reemplazarla y crear una galería.

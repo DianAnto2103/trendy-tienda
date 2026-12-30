@@ -24,7 +24,7 @@ export function ProductAttributesPanel({ attributes }: { attributes?: ProductAtt
 
   return (
     <section aria-labelledby="product-features-heading" className="mt-7 border-t pt-6">
-      <h2 id="product-features-heading" className="font-serif text-xl text-wine">
+      <h2 id="product-features-heading" className="text-lg font-semibold text-ink">
         Características
       </h2>
 

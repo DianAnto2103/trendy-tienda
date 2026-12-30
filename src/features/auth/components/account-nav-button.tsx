@@ -7,9 +7,9 @@ export function AccountNavFallback() {
     <Link
       href="/login"
       aria-label="Iniciar sesión"
-      className="inline-flex size-9 sm:size-10 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex size-11 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <User className="size-[19px]" strokeWidth={1.6} />
+      <User className="size-[23px]" strokeWidth={1.1} />
     </Link>
   );
 }
@@ -30,12 +30,12 @@ export async function AccountNavButton() {
       href={href}
       aria-label={label}
       title={label}
-      className="relative inline-flex size-9 sm:size-10 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative inline-flex size-11 items-center justify-center rounded-full text-wine transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {isAdmin ? (
-        <ShieldCheck className="size-[19px]" strokeWidth={1.6} />
+        <ShieldCheck className="size-[23px]" strokeWidth={1.1} />
       ) : (
-        <User className="size-[19px]" strokeWidth={1.6} />
+        <User className="size-[23px]" strokeWidth={1.1} />
       )}
       <span
         aria-hidden="true"

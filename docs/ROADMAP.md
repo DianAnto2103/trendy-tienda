@@ -1,6 +1,6 @@
 # Roadmap por Fases — TRENDY
 
-> **Estado actual:** Fase 0 (Organización y diagnóstico).  
+> **En revisión visual** · Fase 1 con el inventario de Supabase.
 > **Principio:** No se avanza a implementar fases completas en paralelo sin cerrar dependencias y validaciones clave del cliente.
 
 ---
@@ -27,7 +27,21 @@
 
 ## FASE 1 — Diseño y prototipo
 
-- **Objetivo:** Definir identidad visual propia, sistema de diseño e interfaces responsive navegables con datos simulados (tipados) para validación del cliente.
+- Usar la tienda de Shopify de Trendy como referencia visual en escritorio, tablet y móvil.
+
+### Revisión de la tienda pública
+
+- [x] Inicio con las dos portadas, cambio de imagen al pasar el cursor y acceso por teclado.
+- [x] Collection con campañas, secciones, categorías y formulario de productos a pedido.
+- [x] Store con cuatro categorías, incluida Baby Kids, y productos del catálogo local.
+- [x] Búsqueda por tono, filtros por tienda y categoría, orden y disponibilidad.
+- [x] Fichas con opciones de tamaño y tono, galería y carrito con verificación de precios y stock.
+- [ ] Completar las fotos específicas que faltan y obtener la aprobación visual.
+
+El catálogo publicado por Supabase determina los productos, precios y existencias. El precio de S/ 0,00 es válido y se puede añadir el producto al carrito cuando hay stock. Las descripciones de `src/data/product-copy.json` completan únicamente fichas coincidentes sin texto propio. Las portadas se guardan en `public/images/shopify/secciones`.
+
+Los formularios de novedades y productos a pedido preparan un borrador de correo. El descuento de bienvenida queda pendiente para la fase de checkout.
+
 - **Dependencias:** F0-06 (lineamientos visuales, paleta/logo o confirmación de usar placeholders temporales).
 - **Dependencias npm sugeridas:** solo componentes `shadcn/ui` necesarios (`input`, `sheet`, `badge`, `separator`, `skeleton`, etc.).
 

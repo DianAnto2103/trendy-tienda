@@ -24,6 +24,7 @@ import type { ProductWithVariants } from "@/features/admin/queries";
 import { ProductImagesUploader } from "@/features/admin/components/product-images-uploader";
 import { ProductAttributesFields } from "@/features/admin/components/product-attributes-fields";
 import { hasAttributes } from "@/features/catalog/attributes";
+import { productMedia } from "@/features/catalog/product-media";
 import { resolveProductImage } from "@/features/catalog/utils";
 import { cn } from "@/lib/utils";
 import type {
@@ -206,9 +207,9 @@ export function ProductEditorForm({
   const [showAddVariantEdit, setShowAddVariantEdit] = useState(false);
 
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
-  const previewImageUrl =
-    product?.uploadedImages[0]?.url ??
-    resolveProductImage(selectedCategory?.slug, product?.slug);
+  const previewImageUrl = product
+    ? productMedia(product.slug, product.uploadedImages).imageUrl
+    : resolveProductImage(selectedCategory?.slug);
 
   return (
     <div className="mx-auto max-w-[1040px] space-y-5">
@@ -295,14 +296,17 @@ export function ProductEditorForm({
       {isEdit && product ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="lg:col-span-8">
+            {product.status === "active" && (
+              <Link href={`/producto/${encodeURIComponent(product.slug)}`} target="_blank"
+                className="mb-3 inline-flex items-center text-sm font-medium text-wine underline underline-offset-4">
+                Ver esta referencia en la tienda
+              </Link>
+            )}
             <ProductImagesUploader
               productId={product.id}
               productName={product.name}
               images={product.uploadedImages}
-              fallbackImageUrl={resolveProductImage(
-                selectedCategory?.slug,
-                product.slug
-              )}
+              fallbackImageUrl={previewImageUrl}
             />
           </div>
         </div>

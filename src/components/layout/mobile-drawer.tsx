@@ -2,9 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { ArrowUpRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { SocialLinks } from "@/components/layout/social-links";
-import { cn } from "@/lib/utils";
 import type { NavItem, SocialLink } from "@/types/home";
 
 interface MobileDrawerProps {
@@ -33,7 +32,7 @@ export function MobileDrawer({ onClose, navItems, socialLinks }: MobileDrawerPro
       aria-label="Menú principal"
       onCancel={onClose}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="m-0 h-dvh max-h-none w-[min(90vw,390px)] max-w-none bg-white p-0 text-ink backdrop:bg-ink/35 backdrop:backdrop-blur-[2px] animate-drawer-left"
+      className="m-0 h-dvh max-h-none w-[min(calc(100vw-40px),400px)] max-w-none bg-blush p-0 text-wine backdrop:bg-wine/25 animate-drawer-left"
     >
       <div className="flex h-full flex-col">
         <div className="flex min-h-16 items-center justify-between border-b border-border bg-blush px-6 text-wine">
@@ -47,30 +46,19 @@ export function MobileDrawer({ onClose, navItems, socialLinks }: MobileDrawerPro
             <X className="size-5" strokeWidth={1.5} />
           </button>
         </div>
-        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-6 py-3">
+        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto py-[30px]">
           <ul>
-            {navItems.map((item) => {
-              const isStore = item.id === "collection" || item.id === "store";
-              return (
-                <li key={item.id} className="border-b border-border/60 last:border-b-0">
-                  <Link
-                    href={item.href}
-                    onClick={onClose}
-                    className={cn(
-                      "group flex min-h-12 items-center justify-between gap-3 py-2 transition-colors hover:text-wine",
-                      isStore && "py-4 font-serif text-2xl font-medium tracking-tight text-wine",
-                      item.accent && "font-semibold text-wine"
-                    )}
-                  >
-                    {item.label}
-                    {isStore ? <ArrowUpRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.35} /> : null}
-                  </Link>
-                </li>
-              );
-            })}
+            {navItems.map((item) => (
+              <li key={item.id}>
+                <Link href={item.href} onClick={onClose}
+                  className="flex min-h-12 items-center px-[30px] py-[11px] text-lg leading-[1.3] hover:bg-wine/5 focus-visible:bg-wine/5">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
-        <div className="flex items-center justify-between border-t border-border px-6 py-4 text-sm text-wine">
+        <div className="flex items-center justify-between bg-wine/5 px-[30px] py-5 text-sm text-wine">
           <Link href="/" onClick={onClose} className="underline-offset-4 hover:underline">Volver al inicio</Link>
           <SocialLinks links={socialLinks} iconClassName="size-[18px]" />
         </div>

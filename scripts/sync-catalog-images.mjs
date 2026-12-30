@@ -1,10 +1,7 @@
 /**
- * Sube todas las imágenes de public/images/catalog/ al bucket 'product-images'
- * de Supabase Storage y las vincula en la tabla 'product_images' para cada
- * producto compatible que aún no tenga imágenes personalizadas.
- *
- * Uso:
- *   node scripts/sync-catalog-images.mjs
+ * Sincroniza únicamente fotos identificadas por slug o por variante.
+ * node scripts/sync-catalog-images.mjs --dry-run     Vista previa sin escrituras
+ * node scripts/sync-catalog-images.mjs               Añade solo fotos nuevas
  */
 
 import fs from "node:fs";
@@ -31,57 +28,15 @@ function loadEnvLocal() {
   }
 }
 
-const EXPLICIT_SLUG_PREFIX_ALIASES = [
-  [/^milk-jelly-tint\b/, "rubor-y-labial-cooling-water-jelly-milk-chill-red"],
-  [/^kiko-42\b/, "kiko-milano-gloss-limited-edition-tono-42"],
-  [/^kiko-03\b/, "kiko-milano-3d-hydra-lip-oil-03"],
-  [/^kiko-\d+\b/, "kiko-milano-3d-hydra-lipgloss"],
-  [/^touchland-spray\b/, "touchland-the-all-star-set"],
-  [/^elf-concealer\b/, "elf-camo-concealer"],
-  [/^rare-beauty-blush\b/, "rare-beauty-soft-pinch-blush"],
-];
-
-function findPreviewPhoto(productSlug, previewPhotos, bySlug) {
-  if (!productSlug) return null;
-  const slug = productSlug.toLowerCase().trim();
-  if (!slug) return null;
-
-  const exact = bySlug.get(slug);
-  if (exact) return exact;
-
-  for (const [pattern, targetSlug] of EXPLICIT_SLUG_PREFIX_ALIASES) {
-    if (pattern.test(slug)) {
-      const aliased = bySlug.get(targetSlug);
-      if (aliased) return aliased;
-    }
+async function readAll(sb, table, columns) {
+  const rows = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await sb.from(table).select(columns)
+      .order("id").range(from, from + 499);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 500) return rows;
   }
-
-  let bestPrefix = null;
-  for (const entry of previewPhotos) {
-    if (slug.startsWith(`${entry.slug}-`) || entry.slug.startsWith(`${slug}-`)) {
-      if (!bestPrefix || entry.slug.length > bestPrefix.slug.length) {
-        bestPrefix = entry;
-      }
-    }
-  }
-  if (bestPrefix) return bestPrefix;
-
-  const slugTokens = slug.split("-").filter((t) => t.length > 1);
-  if (slugTokens.length >= 2) {
-    let bestTokenMatch = null;
-    let bestScore = 0;
-    for (const entry of previewPhotos) {
-      if (entry.tokens[0] !== slugTokens[0]) continue;
-      const shared = entry.tokens.filter((t) => slugTokens.includes(t)).length;
-      if (shared >= 2 && shared > bestScore) {
-        bestScore = shared;
-        bestTokenMatch = entry;
-      }
-    }
-    if (bestTokenMatch) return bestTokenMatch;
-  }
-
-  return null;
 }
 
 async function main() {
@@ -98,149 +53,64 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const catalogDir = path.resolve(process.cwd(), "public/images/catalog");
-  const files = fs
-    .readdirSync(catalogDir)
-    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
-
-  console.log(`Encontradas ${files.length} imágenes en public/images/catalog/`);
-
-  // 1. Subir todos los archivos al bucket product-images
-  const urlByFilename = new Map();
-  let uploadedCount = 0;
-
-  for (const filename of files) {
-    const filePath = path.join(catalogDir, filename);
-    const buffer = fs.readFileSync(filePath);
-    const storagePath = `catalog/${filename}`;
-    const ext = path.extname(filename).toLowerCase();
-    const contentType =
-      ext === ".png"
-        ? "image/png"
-        : ext === ".webp"
-          ? "image/webp"
-          : "image/jpeg";
-
-    const { error } = await sb.storage
-      .from("product-images")
-      .upload(storagePath, buffer, { contentType, upsert: true });
-
-    if (error) {
-      console.error(`Error subiendo ${filename}:`, error.message);
-      continue;
-    }
-
-    const { data: pub } = sb.storage
-      .from("product-images")
-      .getPublicUrl(storagePath);
-
-    urlByFilename.set(filename, { storagePath, publicUrl: pub.publicUrl });
-    uploadedCount += 1;
+  const dryRun = process.argv.includes("--dry-run");
+  if (process.argv.slice(2).some((arg) => arg !== "--dry-run")) {
+    throw new Error("Argumento desconocido. Usa --dry-run para revisar el plan.");
   }
-
-  console.log(`Subidas a Storage: ${uploadedCount}/${files.length} imágenes.`);
-
-  // 2. Cargar índice de catalog-preview.json
-  const previewRaw = JSON.parse(
-    fs.readFileSync(
-      path.resolve(process.cwd(), "src/data/catalog-preview.json"),
-      "utf8"
-    )
-  );
-  const previewPhotos = previewRaw
-    .filter((item) => !item.missingImage)
-    .map((item) => ({
-      slug: item.slug.toLowerCase(),
-      additionalPhotos: item.additionalPhotos ?? 0,
-      tokens: item.slug
-        .toLowerCase()
-        .split("-")
-        .filter((t) => t.length > 1),
-    }));
-  const bySlug = new Map(previewPhotos.map((e) => [e.slug, e]));
-
-  // 3. Leer productos y registros existentes en product_images
-  const { data: products, error: prodErr } = await sb
-    .from("products")
-    .select("id, slug, name");
-  if (prodErr) throw prodErr;
-
-  const { data: existingImgs, error: imgErr } = await sb
-    .from("product_images")
-    .select("product_id, storage_path");
-  if (imgErr) throw imgErr;
-
-  const productsWithManualImages = new Set(
-    (existingImgs ?? [])
-      .filter((img) => !img.storage_path.startsWith("catalog/"))
-      .map((img) => img.product_id)
-  );
-  const existingKeys = new Set(
-    (existingImgs ?? []).map((img) => `${img.product_id}::${img.storage_path}`)
-  );
-
-  // Nota: storage_path tiene restricción UNIQUE en product_images, así que si dos
-  // productos comparten una misma foto base de catalog/, usamos un storage_path
-  // único lógico o verificamos si ya fue usada. Como storage_path es UNIQUE en DB,
-  // vinculamos por producto usando `catalog/<slug>/<filename>` si hace falta o
-  // copiamos/registramos solo si no existe.
-  const rowsToInsert = [];
-  let matchedProducts = 0;
-
-  for (const product of products ?? []) {
-    if (productsWithManualImages.has(product.id)) continue;
-
-    const match = findPreviewPhoto(product.slug, previewPhotos, bySlug);
-    if (!match) continue;
-
-    matchedProducts += 1;
-    const filenames = [`${match.slug}.jpg`];
-    for (let i = 0; i < match.additionalPhotos; i += 1) {
-      filenames.push(`${match.slug}-${i + 2}.jpg`);
-    }
-
-    for (let idx = 0; idx < filenames.length; idx += 1) {
-      const fname = filenames[idx];
-      const info = urlByFilename.get(fname);
-      if (!info) continue;
-
-      // Para cumplir la restricción UNIQUE(storage_path) cuando varios tonos/productos
-      // comparten la misma foto base, guardamos la ruta única por producto
-      // manteniendo la misma URL pública real de Storage.
-      const uniqueRecordPath = `catalog/${product.id}/${fname}`;
-      const key = `${product.id}::${uniqueRecordPath}`;
-      if (existingKeys.has(key)) continue;
-
-      rowsToInsert.push({
-        product_id: product.id,
-        storage_path: uniqueRecordPath,
-        url: info.publicUrl,
-        alt_text: product.name,
-        is_primary: idx === 0,
-        sort_order: idx,
+  const read = (file) => JSON.parse(fs.readFileSync(path.resolve("src/data", file), "utf8"));
+  const preview = new Map(read("catalog-preview.json").filter((p) => !p.missingImage).map((p) => [p.slug, p]));
+  const tones = new Map(Object.entries(read("variant-groups.json").photos));
+  const [products, images] = await Promise.all([
+    readAll(sb, "products", "id,slug,name"),
+    readAll(sb, "product_images", "id,product_id,storage_path,url,is_primary"),
+  ]);
+  const plan = [];
+  for (const product of products) {
+    const existing = images.filter((im) => im.product_id === product.id);
+    if (existing.some((im) => !im.storage_path.startsWith("catalog/"))) continue;
+    const tone = tones.get(product.slug);
+    const item = preview.get(product.slug);
+    if (!tone && !item) continue;
+    const files = tone ? [tone] : Array.from({ length: (item.additionalPhotos ?? 0) + 1 },
+      (_, i) => product.slug + (i ? "-" + (i + 1) : "") + ".jpg");
+    for (const [position, file] of files.entries()) {
+      if (!/^[a-z0-9-]+\.(jpe?g|png|webp)$/i.test(file)) throw new Error("Nombre de foto inválido");
+      if (existing.some((im) => im.storage_path.endsWith("/" + file))) continue;
+      const local = path.resolve("public/images", tone ? "shopify/tonos" : "catalog", file);
+      if (!fs.existsSync(local)) throw new Error("Foto no encontrada: " + file);
+      plan.push({
+        product, local, position,
+        storagePath: "catalog/" + product.id + "/" + file,
+        primary: position === 0 && !existing.some((im) => im.is_primary),
       });
     }
   }
-
-  let insertedRows = 0;
-  for (let i = 0; i < rowsToInsert.length; i += 100) {
-    const batch = rowsToInsert.slice(i, i + 100);
-    const { error: insErr } = await sb.from("product_images").insert(batch);
-    if (insErr) {
-      console.error("Error insertando lote en product_images:", insErr.message);
-      continue;
+  console.log({ simulacion: dryRun, productos: products.length, imagenesNuevas: plan.length });
+  if (dryRun) return;
+  let inserted = 0;
+  for (const { product, local, position, storagePath, primary } of plan) {
+    const bucket = sb.storage.from("product-images");
+    const type = path.extname(local).toLowerCase();
+    const { error } = await bucket.upload(storagePath, fs.readFileSync(local), {
+      contentType: type === ".png" ? "image/png" : type === ".webp" ? "image/webp" : "image/jpeg",
+      upsert: false,
+    });
+    if (error) throw new Error("No se pudo subir " + product.slug + ". " + error.message);
+    const { data } = bucket.getPublicUrl(storagePath);
+    const { error: linkError } = await sb.from("product_images").insert({
+      product_id: product.id, storage_path: storagePath, url: data.publicUrl,
+      alt_text: product.name, is_primary: primary, sort_order: position,
+    });
+    if (linkError) {
+      await bucket.remove([storagePath]);
+      throw new Error("No se pudo vincular " + product.slug + ". " + linkError.message);
     }
-    insertedRows += batch.length;
+    inserted++;
   }
-
-  console.log({
-    imagenesEnStorage: uploadedCount,
-    productosConMatch: matchedProducts,
-    registrosCreadosEnProductImages: insertedRows,
-  });
+  console.log({ registrosCreados: inserted });
 }
 
 main().catch((err) => {
-  console.error("Error:", err);
-  process.exit(1);
+  console.error("Error de sincronización", err.message);
+  process.exitCode = 1;
 });

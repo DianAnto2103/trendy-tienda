@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ZoomIn, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { missingPhoto } from "@/features/catalog/product-media";
 import { cn } from "@/lib/utils";
 
 type Props = { name: string; image: string; photos?: string[] };
@@ -34,15 +35,16 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
   return (
     <section
       aria-label="Galería del producto"
-      className="min-w-0"
+      className="mx-auto w-full min-w-0 self-start min-[750px]:sticky min-[750px]:top-24 min-[750px]:max-w-[min(100%,max(350px,calc(100vh-280px)))]"
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") advance(-1);
         if (event.key === "ArrowRight") advance(1);
       }}
     >
       <div
-        className="relative aspect-square max-h-[70dvh] w-full overflow-hidden rounded-sm bg-nude/50"
+        className="relative aspect-square w-full overflow-hidden border border-ink/5 bg-[#f5f5f5]"
         onTouchStart={(event) => { start.current = event.touches[0].clientX; }}
+        onTouchCancel={() => { start.current = null; }}
         onTouchEnd={(event) => {
           if (start.current === null) return;
           const delta = event.changedTouches[0].clientX - start.current;
@@ -52,14 +54,15 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
       >
         <button
           type="button"
-          aria-label="Ampliar fotografía"
-          className="absolute inset-0 cursor-zoom-in"
+          aria-label={current === missingPhoto ? "Foto no disponible" : "Ampliar fotografía"}
+          disabled={current === missingPhoto}
+          className="group/zoom absolute inset-0 cursor-zoom-in disabled:cursor-default"
           onClick={() => { setZoom(true); viewer.current?.showModal(); }}
         >
-          <Image src={current} alt={caption} fill unoptimized={current.startsWith("http")} sizes="(max-width: 767px) 100vw, 650px" className="object-contain mix-blend-multiply" loading="eager" />
-          <span className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/95 text-wine shadow-sm">
-            <Expand className="size-4" />
-          </span>
+          <Image src={current} alt={caption} fill unoptimized={current.startsWith("http")} sizes="(max-width: 767px) 100vw, 650px" className="object-contain" loading="eager" />
+          {current !== missingPhoto && <span className="absolute left-[12px] top-[12px] grid size-8 place-items-center rounded-full border border-ink/10 bg-[var(--paper)] text-ink min-[990px]:opacity-0 min-[990px]:group-hover/zoom:opacity-100 group-focus-visible/zoom:opacity-100 pointer-coarse:opacity-100">
+            <ZoomIn className="size-[14px]" strokeWidth={1.3} />
+          </span>}
         </button>
         {arrows}
         <span className="sr-only" role="status">{caption}</span>
@@ -75,7 +78,7 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
               aria-pressed={i === index}
               className={cn("relative size-16 shrink-0 cursor-pointer overflow-hidden rounded-sm border bg-nude/50 hover:border-ink-muted sm:size-20", index === i ? "border-wine" : "border-transparent")}
             >
-              <Image src={src} alt="" fill unoptimized={src.startsWith("http")} sizes="80px" className="object-contain mix-blend-multiply" />
+              <Image src={src} alt="" fill unoptimized={src.startsWith("http")} sizes="80px" className="object-contain" />
             </button>
           ))}
         </div>

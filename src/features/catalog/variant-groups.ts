@@ -11,6 +11,7 @@ export type CatalogVariant = ProductVariantRow & {
   size?: string;
   reference?: number | null;
   gallery?: string[];
+  details?: Pick<PublicProduct, "attributes" | "description" | "short_description">;
   lots?: (ProductVariantRow & { slug: string })[];
 };
 
@@ -18,28 +19,24 @@ const bySlug = new Map<string, Entry>();
 for (const group of data.groups) {
   group.items.forEach((member, position) => bySlug.set(member.slug, { group, member, position }));
 }
-const photos = new Map(Object.entries(data.photos));
-const unrelated = new Map(Object.entries(data.unrelatedImages));
 const missingPhoto = "/images/catalog/sin-foto.svg";
 
 function optionName(member: Member) {
   return [member.size, member.tone].filter(Boolean).join(" / ");
 }
 
+// Referencias que comparten producto, tamaño y tono en la importación.
+export function matchingSlugs(slug: string) {
+  const entry = bySlug.get(slug);
+  if (!entry) return [];
+  const matches = entry.group.items.filter((item) => optionName(item) === optionName(entry.member));
+  return matches.length > 1 ? matches.map((item) => item.slug) : [];
+}
+
 export function displayNames(slug: string, variant: string) {
   const entry = bySlug.get(slug);
   if (!entry || variant !== "Estándar") return null;
   return { productName: entry.group.name, variantName: optionName(entry.member) };
-}
-
-// Las fotos propias de Supabase tienen prioridad sobre la antigua importación genérica.
-export function withVariantPhoto(product: PublicProduct): PublicProduct {
-  const { imageUrl, slug } = product;
-  if (product.snapshot || (!imageUrl.includes("/product-images/catalog/") && imageUrl !== missingPhoto)) return product;
-  const photo = photos.get(slug);
-  const incorrect = unrelated.get(slug);
-  if (!photo && !(incorrect && imageUrl.endsWith("/" + incorrect))) return product;
-  return { ...product, imageUrl: photo ? "/images/shopify/tonos/" + photo : missingPhoto, images: [] };
 }
 
 type Item = Entry & { product: PublicProduct };
@@ -66,7 +63,14 @@ function combine(items: Item[]): PublicProduct {
     }
     variants.push({
       ...row, name, tone: member.tone, size: member.size, price_cents: price,
-      reference: product.compare_at_price_cents, gallery: product.images, lots: [{ ...row, slug: product.slug }],
+      reference: product.compare_at_price_cents,
+      gallery: product.images ?? [],
+      details: {
+        attributes: product.attributes,
+        description: product.description,
+        short_description: product.short_description,
+      },
+      lots: [{ ...row, slug: product.slug }],
     });
     variantImages[row.id] = image;
   }

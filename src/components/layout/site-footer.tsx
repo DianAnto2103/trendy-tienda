@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandWordmark } from "@/components/layout/brand-wordmark";
+import { NewsletterForm } from "./newsletter-form";
 import { SocialLinks } from "@/components/layout/social-links";
 import type { FooterColumn, FooterLinkItem, NewsletterConfig, SocialLink } from "@/types/home";
 
@@ -10,7 +10,7 @@ interface SiteFooterProps {
   newsletter?: NewsletterConfig;
 }
 
-const linkClass = "text-ink-muted underline-offset-4 transition-colors hover:text-wine hover:underline";
+const linkClass = "text-wine/75 underline-offset-4 transition-colors hover:text-wine hover:underline";
 
 function FooterLink({ label, href }: FooterLinkItem) {
   return href.startsWith("/") ? (
@@ -20,50 +20,40 @@ function FooterLink({ label, href }: FooterLinkItem) {
   );
 }
 
-export function SiteFooter({ columns, socialLinks, legalLinks }: SiteFooterProps) {
+export function SiteFooter({ columns, socialLinks, legalLinks, newsletter }: SiteFooterProps) {
   return (
-    <footer id="contacto" className="mt-auto scroll-mt-24 border-t border-border bg-blush">
-      <div className="mx-auto max-w-[1360px] px-5 sm:px-6 lg:px-10">
-        <div className="grid gap-x-8 gap-y-9 py-12 sm:grid-cols-2 lg:grid-cols-[.95fr_.8fr_1.35fr_1fr] lg:py-16">
-          <div className="space-y-5">
-            <BrandWordmark size="lg" href="/" />
-            <SocialLinks links={socialLinks} className="-ml-1" iconClassName="size-5" />
-          </div>
+    <footer id="contacto" className="mt-auto scroll-mt-24 bg-blush pt-[var(--section-padding)] text-wine">
+      <div className="trendy-width">
+        <div className="grid gap-x-7 gap-y-10 min-[750px]:grid-cols-2 min-[990px]:grid-cols-4">
           {columns.map((column) => (
-            <section key={column.id} className="min-w-0 space-y-3.5 text-sm leading-relaxed text-ink-muted">
-              <h2 className="font-serif text-lg font-medium text-wine">{column.title}</h2>
-              {column.paragraphs?.map((text) => <p key={text} className="max-w-xs">{text}</p>)}
-              {column.contactLinks ? (
-                <ul className="space-y-3">
-                  {column.contactLinks.map((contact) => (
-                    <li key={contact.prefix} className="flex flex-col">
-                      <span className="font-medium text-ink">{contact.prefix}</span>
-                      <a
-                        href={contact.href}
-                        className="w-fit [overflow-wrap:anywhere] underline decoration-wine/30 underline-offset-4 hover:text-wine hover:decoration-wine"
-                      >
-                        {contact.label}
-                      </a>
-                    </li>
-                  ))}
+            <section key={column.id} className="min-w-0 text-[13px] leading-[1.7] text-wine/75">
+              <h2 className="mb-5 text-[17px] font-semibold leading-[1.3] text-wine">{column.title}</h2>
+              {column.paragraphs?.map((text) => <p key={text} className="whitespace-pre-line">{text}</p>)}
+              {column.contactLinks?.map((contact) => (
+                <p key={contact.href} className="mt-[13px]">
+                  <a href={contact.href} className="text-ink/85 underline underline-offset-4 [overflow-wrap:anywhere] hover:text-wine">
+                    {contact.prefix}: {contact.label}
+                  </a>
+                </p>
+              ))}
+              {column.links && (
+                <ul className="space-y-[18px]">
+                  {column.links.map((link) => <li key={link.href}><FooterLink {...link} /></li>)}
                 </ul>
-              ) : null}
-              {column.links ? (
-                <ul className="space-y-2.5">
-                  {column.links.map((link) => (
-                    <li key={link.href}><FooterLink {...link} /></li>
-                  ))}
-                </ul>
-              ) : null}
+              )}
             </section>
           ))}
         </div>
-        <div className="flex flex-col gap-4 border-t border-border py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>© Trendy Collection</span>
-          <nav aria-label="Información legal" className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            {legalLinks.map((link) => <FooterLink key={link.href} {...link} />)}
-          </nav>
+        <div className="mt-[45px] flex flex-col items-center gap-6 pb-[50px] text-center min-[750px]:flex-row min-[750px]:items-end min-[750px]:justify-between min-[750px]:text-left">
+          {newsletter && <NewsletterForm config={newsletter} />}
+          <SocialLinks links={socialLinks} className="gap-4 py-2" iconClassName="size-5" />
         </div>
+      </div>
+      <div className="border-t border-wine/10 pb-9 pt-[60px]">
+        <nav aria-label="Información legal" className="trendy-width flex flex-wrap justify-center gap-x-2 gap-y-3 text-[11px] leading-[1.5] text-wine/75 min-[750px]:justify-start">
+          <Link href="/" className={linkClass}>© 2026, Trendy Collection</Link>
+          {legalLinks.map((link) => <span key={link.href}><span aria-hidden>· &nbsp;</span><FooterLink {...link} /></span>)}
+        </nav>
       </div>
     </footer>
   );

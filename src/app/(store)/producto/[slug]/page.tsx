@@ -42,16 +42,16 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
       {related.length > 0 ? (
         <section
           aria-labelledby="related-products-heading"
-          className="border-t border-border bg-white py-12 sm:py-16"
+          className="bg-white py-[var(--section-padding)]"
         >
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
+          <div className="trendy-width">
             <h2
               id="related-products-heading"
-              className="mb-8 font-serif text-2xl font-medium text-wine sm:text-3xl"
+              className="mb-[30px] text-xl font-semibold leading-[1.3] min-[750px]:text-2xl"
             >
               También te puede gustar
             </h2>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6">
+            <div className="trendy-grid">
               {related.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}

@@ -24,7 +24,7 @@ import {
 import { exportProductCsv, MAX_CSV_BYTES, MAX_CSV_ROWS } from "@/features/admin/product-csv";
 import { isLowStock, LOW_STOCK_LIMIT } from "@/features/admin/inventory";
 import type { ProductWithVariants } from "@/features/admin/queries";
-import { resolveProductImage } from "@/features/catalog/utils";
+import { missingPhoto, productMedia } from "@/features/catalog/product-media";
 import { cn } from "@/lib/utils";
 import type { CategoryRow, ProductStatus } from "@/types/database";
 
@@ -67,6 +67,7 @@ export function ProductsManager({
 }: ProductsManagerProps) {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<"all" | ProductStatus>("all");
+  const [missingOnly, setMissingOnly] = useState(false);
   const [collectionFilter, setCollectionFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -82,10 +83,10 @@ export function ProductsManager({
     INITIAL_STATE
   );
 
-  const categorySlugById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.slug])),
-    [categories]
-  );
+  const thumbnails = useMemo(() => new Map(products.map((p) => [
+    p.id, productMedia(p.slug, p.uploadedImages).imageUrl,
+  ])), [products]);
+  const missingCount = products.filter((p) => thumbnails.get(p.id) === missingPhoto).length;
 
   const metrics = useMemo(() => {
     let activeCount = 0;
@@ -107,6 +108,7 @@ export function ProductsManager({
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
+      if (missingOnly && thumbnails.get(p.id) !== missingPhoto) return false;
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
       if (collectionFilter === "none" && p.category_id !== null) return false;
       if (
@@ -124,7 +126,7 @@ export function ProductsManager({
         p.variants.some((v) => (v.sku ?? "").toLowerCase().includes(q))
       );
     });
-  }, [products, statusFilter, collectionFilter, search]);
+  }, [products, statusFilter, collectionFilter, search, missingOnly, thumbnails]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -347,6 +349,13 @@ export function ProductsManager({
                 </option>
               ))}
             </select>
+            <button
+              type="button" aria-pressed={missingOnly}
+              onClick={() => { setMissingOnly(!missingOnly); setPage(1); }}
+              className="ml-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[#616161] hover:bg-blush aria-pressed:border-wine aria-pressed:bg-blush aria-pressed:text-wine"
+            >
+              Sin foto ({missingCount})
+            </button>
           </div>
 
           <div className="relative w-full lg:w-72">
@@ -469,12 +478,7 @@ export function ProductsManager({
                   );
                   const variantCount = product.variants.length;
                   const badge = STATUS_BADGE[product.status];
-                  const catSlug = product.category_id
-                    ? categorySlugById.get(product.category_id)
-                    : null;
-                  const thumbUrl =
-                    product.uploadedImages[0]?.url ??
-                    resolveProductImage(catSlug, product.slug);
+                  const thumbUrl = thumbnails.get(product.id) ?? missingPhoto;
 
                   return (
                     <tr

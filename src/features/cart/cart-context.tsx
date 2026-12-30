@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { bagLines, resizeLine, type BagLine } from "./bag-lines";
 import { checkCart } from "./check-cart";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -37,7 +38,7 @@ interface CartContextValue {
   closeBag: () => void;
   addItems: (items: CartItem[]) => string | null;
   updateQuantity: (variantId: string, quantity: number) => void;
-  removeItem: (variantId: string) => void;
+  lines: BagLine[];
   clearBag: () => void;
 }
 
@@ -131,6 +132,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [verification, setVerification] = useState<{
     key: string;
+    pools?: CartItem[][];
     status: CartContextValue["availability"];
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -138,13 +140,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const key = JSON.stringify([attempt, items.map((item) => item.variantId)]);
   const availability = verification?.key === key ? verification.status : "checking";
 
+  const pools = verification?.key === key ? verification.pools : undefined;
+  const lines = useMemo(() => bagLines(items, pools), [items, pools]);
+
   useEffect(() => {
     if (!isBagOpen) return;
     const snapshot = readStoredCart();
     if (!snapshot.length) return;
     const controller = new AbortController();
     const { signal } = controller;
-    checkCart(snapshot, signal).then((checked) => {
+    checkCart(snapshot, signal).then(({ checked, pools }) => {
       if (signal.aborted) return;
       // No sobrescribir cambios de cantidad ni volver a insertar productos eliminados.
       const current = readStoredCart();
@@ -156,7 +161,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setVerification({ key, status: "failed" });
         return;
       }
-      setVerification({ key, status: changed ? "updated" : "verified" });
+      setVerification({ key, pools, status: changed ? "updated" : "verified" });
     }).catch(() => {
       if (!signal.aborted) setVerification({ key, status: "failed" });
     });
@@ -193,22 +198,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const updateQuantity = useCallback((variantId: string, quantity: number) => {
-    const prev = readStoredCart();
-    const next =
-      quantity <= 0
-        ? prev.filter((item) => item.variantId !== variantId)
-        : prev.map((item) =>
-            item.variantId === variantId
-              ? { ...item, quantity: Math.min(quantity, Math.max(item.quantity, item.maxStock)) }
-              : item
-          );
-    writeStoredCart(next);
-  }, []);
-
-  const removeItem = useCallback((variantId: string) => {
-    const prev = readStoredCart();
-    writeStoredCart(prev.filter((item) => item.variantId !== variantId));
-  }, []);
+    const current = readStoredCart();
+    const line = bagLines(current, pools).find((row) => row.variantId === variantId);
+    if (line) writeStoredCart(resizeLine(current, line, quantity));
+  }, [pools]);
 
   const clearBag = useCallback(() => {
     writeStoredCart(EMPTY_CART);
@@ -236,7 +229,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       closeBag,
       addItems,
       updateQuantity,
-      removeItem,
+      lines,
       clearBag,
     }),
     [
@@ -250,7 +243,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       closeBag,
       addItems,
       updateQuantity,
-      removeItem,
+      lines,
       clearBag,
     ]
   );

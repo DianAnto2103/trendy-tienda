@@ -83,8 +83,6 @@ export interface FooterColumn {
 
 export interface NewsletterConfig {
   heading: string;
-  subtitle: string;
   placeholder: string;
   submitLabel: string;
-  successMessage: string;
 }
