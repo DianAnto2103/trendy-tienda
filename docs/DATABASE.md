@@ -2,6 +2,28 @@
 
 > El diagrama recoge el diseño propuesto. El esquema implementado está en `supabase/migrations/`.
 
+### Clasificación de Collection y Store
+
+El campo `products.category_id` indica la categoría principal. El catálogo separa las tiendas mediante los slugs definidos en `src/features/catalog/taxonomy.ts`. Store incluye Salud y cuidado personal, Juguetes, Ropa y calzado y el grupo general `catalogo-trendy-store` para artículos sin subcategoría. Collection incluye Labios, Rostro, Ojos, Skincare, Fragancias y Especiales. SETS también admite productos con categoría principal `sets`.
+
+Los campos opcionales de `products.attributes` conservan las agrupaciones adicionales sin duplicar artículos ni existencias.
+
+- `collections` contiene los slugs de las selecciones editoriales, como `sets`, `especiales`, `best-sellers` y `nuevos-productos`.
+- `price_group` conserva el grupo de precio anterior para los enlaces de catálogo existentes.
+- `shopify_order` establece la posición de los artículos del catálogo de Store importados de Shopify.
+
+La referencia de orden de Collection está en `src/data/catalog-order.json`. Guarda los slugs locales en el orden de las secciones de Shopify, incluido el orden «Más vendidos» del catálogo. Es una captura manual, no una sincronización de ventas. Cuando Shopify agrupa tonos, se coloca una referencia al inicio y se conservan los demás tonos y artículos de Supabase a continuación. Los artículos que ya no están activos se omiten.
+
+SALE compara el precio vigente de la variante con `compare_at_price_cents`. 50% OFF exige que el precio vigente sea exactamente la mitad del precio de referencia. Los artículos activos sin existencias siguen visibles como agotados.
+
+### Tonos, tamaños y fotografías
+
+El catálogo público agrupa las referencias de `src/data/variant-groups.json` por slug, tienda y categoría. Solo agrupa fichas de Supabase con una única variante activa llamada Estándar. El inventario, el editor y la importación CSV conservan sus registros originales. Si cambia un slug, también hay que actualizar el índice de variantes.
+
+Cada opción conserva el precio efectivo, el precio de referencia, la foto y las existencias de su ficha. Si dos registros del mismo tono y tamaño tienen precios iguales, comparten el selector. La bolsa asigna las unidades a sus respectivos identificadores y verifica cada línea en Supabase. Los enlaces antiguos siguen abriendo su variante.
+
+La sección `photos` identifica imágenes públicas de Shopify disponibles en `public/images/shopify/tonos`. La sección `unrelatedImages` evita reutilizar fotos antiguas que corresponden a otro artículo. Una foto propia subida desde el administrador tiene prioridad. Para añadir una variante a una familia existente se indica su slug, tono y, cuando corresponda, tamaño. Los grupos y las fotos se mantienen de forma manual.
+
 ### Guardado del catálogo
 
 Aplicar las migraciones en orden antes de activar la nueva versión. La migración

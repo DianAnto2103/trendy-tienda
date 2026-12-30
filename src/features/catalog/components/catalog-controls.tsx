@@ -1,32 +1,72 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 const sorting = [
-  ["featured", "Destacados"],
-  ["newest", "Más recientes"],
-  ["price-asc", "Menor precio"],
-  ["price-desc", "Mayor precio"],
-  ["name-asc", "Nombre A–Z"],
-  ["name-desc", "Nombre Z–A"],
+  ["featured", "Más relevantes"],
+  ["best-selling", "Más vendidos"],
+  ["name-asc", "Alfabéticamente, A-Z"],
+  ["name-desc", "Alfabéticamente, Z-A"],
+  ["price-asc", "Precio, menor a mayor"],
+  ["price-desc", "Precio, mayor a menor"],
+  ["oldest", "Fecha, antiguo a reciente"],
+  ["newest", "Fecha, reciente a antiguo"],
 ] as const;
 
 type Props = {
   count: number;
-  categories: { name: string; slug: string }[];
+  categories: { name: string; slug: string; store: string; matches: boolean }[];
+  stock: [number, number];
 };
 
-export function CatalogControls({ categories, count }: Props) {
+function priceRange(data: FormData) {
+  const desde = String(data.get("desde") || "");
+  const hasta = String(data.get("hasta") || "");
+  const swap = Boolean(desde && hasta && Number(desde) > Number(hasta));
+  return { desde: swap ? hasta : desde, hasta: swap ? desde : hasta };
+}
+
+export function CatalogControls({ categories, count, stock }: Props) {
   const router = useRouter();
   const params = useSearchParams();
-  const [open, setOpen] = useState(false);
-  const facets = ["desde", "hasta", "disponibilidad"];
-  const applied = facets.some((key) => params.get(key));
-  const category = params.get("categoria") || "";
+  const [priceOpen, setPriceOpen] = useState(false);
   const [min, max] = [params.get("desde") || "", params.get("hasta") || ""];
+  const category = params.get("categoria") || "";
+  const availability = params.get("disponibilidad") || "";
+  const store = params.get("tienda") || "";
+  const query = params.get("q") || "";
+
+  const panel = useRef<HTMLDialogElement>(null);
+  const [draftStore, setDraftStore] = useState(store);
+  const [formVersion, setFormVersion] = useState(0);
+  const changeStore = (tienda: string) => ({ tienda, categoria: "", coleccion: "", disponibilidad: "", desde: "", hasta: "", q: "" });
+  const optionsFor = (value: string) => categories.filter((item) =>
+    (!value || item.store === value) && (value !== store || item.matches)
+  );
+  const storeOptions = (
+    <>
+      <option value="">Ambas tiendas</option>
+      <option value="collection">Trendy Collection</option>
+      <option value="store">Trendy Store</option>
+    </>
+  );
+  const categoryOptions = (value: string) => (
+    <>
+      <option value="">Todas las categorías</option>
+      {optionsFor(value).map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
+    </>
+  );
+  const availabilityOptions = (withCount: boolean) => (
+    <>
+      <option value="">Disponibilidad</option>
+      <option value="disponible">En existencia{withCount ? ` (${stock[0]})` : ""}</option>
+      <option value="agotado">Agotado{withCount ? ` (${stock[1]})` : ""}</option>
+    </>
+  );
+  const sortOptions = (shop: string) => sorting.filter(([value]) => value !== "best-selling" || shop || (shop === store && category)).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+  const total = <span className="whitespace-nowrap" role="status">{count} {count === 1 ? "producto" : "productos"}</span>;
 
   function navigate(fields: Record<string, string>) {
     const updated = new URLSearchParams(params.toString());
@@ -38,106 +78,151 @@ export function CatalogControls({ categories, count }: Props) {
     router.push(updated.size ? `/catalogo?${updated}` : "/catalogo", { scroll: false });
   }
 
+  const reset = () => navigate({ categoria: "", desde: "", hasta: "", disponibilidad: "", q: "", orden: "" });
+  const tags = [
+    { label: query, clear: () => navigate({ q: "" }) },
+    { label: min && `Desde S/ ${min}`, clear: () => navigate({ desde: "" }) },
+    { label: max && `Hasta S/ ${max}`, clear: () => navigate({ hasta: "" }) },
+    { label: availability && (availability === "agotado" ? "Agotado" : "En existencia"), clear: () => navigate({ disponibilidad: "" }) },
+  ].filter((tag) => tag.label);
+
+  const field = "mt-2 h-11 w-full rounded-sm border border-black/30 bg-white px-3";
+  const select = "min-h-10 max-w-full min-w-0 cursor-pointer bg-transparent pr-1 hover:underline focus-visible:outline-wine";
   return (
-    <div className="mb-6 sm:mb-8">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Categorías">
-        {[{ slug: "", name: "Todos" }, ...categories].map((item) => (
-          <button
-            key={item.slug}
-            type="button"
-            aria-pressed={category === item.slug}
-            onClick={() => navigate({ categoria: item.slug })}
-            className={cn(
-              "h-10 shrink-0 cursor-pointer rounded-full border px-4 text-sm transition-colors",
-              category === item.slug ? "border-wine bg-wine text-white" : "border-border hover:border-wine hover:bg-blush"
-            )}
-          >
-            {item.name}
-          </button>
-        ))}
+    <div className="mb-7 text-sm tracking-wide text-[#121212]/80">
+      <div className="flex items-center justify-between min-[750px]:hidden">
+        <button type="button" className="flex min-h-11 items-center gap-2" aria-haspopup="dialog"
+          onClick={() => panel.current?.showModal()}>
+          <SlidersHorizontal aria-hidden className="size-4" /> Filtrar y ordenar
+        </button>
+        {total}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-y py-3">
-        <form
-          role="search"
-          className="flex w-full items-center border-b pb-2 sm:w-60 sm:border-0 sm:pb-0"
+      <dialog ref={panel} aria-label="Filtrar y ordenar"
+        onClose={() => {
+          setDraftStore(store);
+          setFormVersion((version) => version + 1);
+        }}
+        className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-[min(90vw,400px)] max-w-none bg-white text-[#121212] backdrop:bg-black/40"
+        onClick={(event) => { if (event.target === event.currentTarget) panel.current?.close(); }}>
+        <form key={formVersion} className="flex min-h-full flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            navigate({ q: String(new FormData(event.currentTarget).get("q") || "").trim() });
-          }}
-        >
-          <input type="search" name="q" defaultValue={params.get("q") || ""} className="h-9 min-w-0 flex-1 pl-1 text-base placeholder:text-ink-muted sm:text-sm" aria-label="Buscar en el catálogo" placeholder="Buscar producto o tono" />
-          <button aria-label="Buscar" type="submit" className="grid size-10 cursor-pointer place-items-center text-wine"><Search className="size-5" /></button>
+            const data = new FormData(event.currentTarget);
+            panel.current?.close();
+            navigate({
+              ...(draftStore !== store ? changeStore(draftStore) : {}),
+              categoria: String(data.get("categoria") || ""),
+              disponibilidad: String(data.get("disponibilidad") || ""),
+              orden: String(data.get("orden") || ""),
+              q: String(data.get("q") || "").trim(),
+              ...priceRange(data),
+            });
+          }}>
+          <div className="relative border-b px-12 py-4 text-center">
+            <h2 className="font-semibold">Filtrar y ordenar</h2>
+            <p className="mt-1 text-xs text-black/60">{total}</p>
+            <button type="button" aria-label="Cerrar filtros" onClick={() => panel.current?.close()} className="absolute right-2 top-3 grid size-11 place-items-center"><X className="size-5" /></button>
+          </div>
+          <div className="grid gap-5 p-5">
+            <label>Tienda
+              <select value={draftStore} onChange={(event) => setDraftStore(event.target.value)} className={field}>{storeOptions}</select>
+            </label>
+            <div className="grid gap-5" key={draftStore}>
+              <label>Categoría
+                <select name="categoria" defaultValue={store === draftStore ? category : ""} className={field}>{categoryOptions(draftStore)}</select>
+              </label>
+              <label>Disponibilidad
+                <select name="disponibilidad" defaultValue={store === draftStore ? availability : ""} className={field}>{availabilityOptions(false)}</select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {["desde", "hasta"].map((key, i) => (
+                  <label key={key}>{i ? "Hasta" : "Desde"} (S/)
+                    <input name={key} defaultValue={store === draftStore ? (i ? max : min) : ""} type="number" inputMode="decimal" min={0} step="0.01" className={field} />
+                  </label>
+                ))}
+              </div>
+              <label>Buscar producto o tono
+                <input type="search" name="q" defaultValue={store === draftStore ? query : ""} className={field} />
+              </label>
+            </div>
+            <label>Ordenar por
+              <select name="orden" defaultValue={params.get("orden") || "featured"} className={field}>{sortOptions(draftStore)}</select>
+            </label>
+          </div>
+          <div className="sticky bottom-0 mt-auto grid grid-cols-2 gap-4 border-t bg-white p-4">
+            <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => { panel.current?.close(); reset(); }}>Borrar</button>
+            <button type="submit" className="min-h-11 bg-[#121212] text-white">Aplicar</button>
+          </div>
         </form>
-        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:gap-5">
-          <span className="hidden text-sm text-ink-muted lg:block" role="status">{count} {count === 1 ? "producto" : "productos"}</span>
-          <button
-            className={cn("flex h-10 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm font-medium text-wine", (open || applied) && "bg-blush")}
-            aria-expanded={open}
-            aria-controls="filter-options"
-            onClick={() => setOpen(!open)}
-            type="button"
-          >
-            <SlidersHorizontal className="size-4" /> Filtros {applied && <span className="size-1.5 rounded-full bg-wine" />}
-          </button>
-          <label className="relative flex items-center gap-2 text-sm">
-            <span className="hidden text-ink-muted xl:block">Ordenar por</span>
-            <select
-              className="h-10 max-w-full cursor-pointer appearance-none rounded-md border bg-white pl-3 pr-9 text-sm"
-              defaultValue={params.get("orden") || "featured"}
-              onChange={(event) => navigate({ orden: event.target.value })}
-              aria-label="Ordenar por"
-            >
-              {sorting.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3 size-4" />
-          </label>
-        </div>
+      </dialog>
+      <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 min-[750px]:flex">
+        <span className="hidden md:inline">Filtrar</span>
+        <select className={select} value={store} aria-label="Tienda"
+          onChange={(event) => navigate(changeStore(event.target.value))}>
+          {storeOptions}
+        </select>
+        <select className={select} value={category} aria-label="Categoría"
+          onChange={(event) => navigate({ categoria: event.target.value })}>
+          {categoryOptions(store)}
+        </select>
+        <select className={select} value={availability} aria-label="Disponibilidad"
+          onChange={(event) => navigate({ disponibilidad: event.target.value })}>
+          {availabilityOptions(true)}
+        </select>
+        <button type="button" aria-expanded={priceOpen} aria-controls="filter-price"
+          className="flex min-h-10 cursor-pointer items-center gap-2 hover:underline" onClick={() => setPriceOpen(!priceOpen)}>
+          Precio <ChevronDown className="size-4" />
+        </button>
+        <label className="flex min-w-0 max-w-full items-center gap-2 xl:ml-auto">
+          <span className="hidden shrink-0 min-[1350px]:inline">Ordenar por</span>
+          <select className={select} value={params.get("orden") || "featured"} aria-label="Ordenar por"
+            onChange={(event) => navigate({ orden: event.target.value })}>
+            {sortOptions(store)}
+          </select>
+        </label>
+        {total}
       </div>
       <form
-        id="filter-options"
-        hidden={!open}
-        className="bg-blush/50 px-4 py-5"
+        id="filter-price"
+        hidden={!priceOpen}
+        className="my-3 bg-blush p-4 max-[749px]:hidden"
         onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const desde = String(data.get("desde") || "");
-          const hasta = String(data.get("hasta") || "");
-          const swap = Boolean(desde && hasta && Number(desde) > Number(hasta));
-          navigate({ desde: swap ? hasta : desde, hasta: swap ? desde : hasta, disponibilidad: String(data.get("disponibilidad") || "") });
-          setOpen(false);
+          navigate(priceRange(new FormData(event.currentTarget)));
+          setPriceOpen(false);
         }}
       >
-        <div className="grid grid-cols-2 items-end gap-3 text-sm sm:flex sm:flex-wrap">
-          <label className="col-span-2 flex flex-col gap-2">
-            Disponibilidad
-            <select name="disponibilidad" defaultValue={params.get("disponibilidad") || ""} className="h-11 rounded-md border bg-white px-3">
-              <option value="">Todas</option>
-              <option value="disponible">En stock</option>
-              <option value="agotado">Agotado</option>
-            </select>
-          </label>
+        <div className="grid grid-cols-2 items-end gap-3 sm:flex">
           {["desde", "hasta"].map((key, i) => (
             <label key={key} className="flex min-w-0 flex-col gap-2">
               {i ? "Hasta" : "Desde"} (S/)
-              <input type="number" name={key} defaultValue={i ? max : min} inputMode="decimal" min={0} step="0.01" className="h-11 min-w-0 rounded-md border bg-white px-3 sm:w-32" />
+              <input type="number" name={key} defaultValue={i ? max : min} inputMode="decimal" min={0} step="0.01" className="h-11 min-w-0 rounded-sm border bg-white px-3 sm:w-32" />
             </label>
           ))}
-          <button className="h-11 cursor-pointer rounded-md bg-wine px-4 font-medium text-white hover:bg-wine-hover" type="submit">Aplicar</button>
-          <button className="h-11 cursor-pointer text-wine underline underline-offset-4" type="button" onClick={(event) => { event.currentTarget.form?.reset(); navigate({ desde: "", hasta: "", disponibilidad: "" }); setOpen(false); }}>Limpiar</button>
+          <button className="h-11 cursor-pointer bg-wine px-4 text-white" type="submit">Aplicar</button>
+          <button type="button" className="h-11 cursor-pointer underline" onClick={() => { navigate({ desde: "", hasta: "" }); setPriceOpen(false); }}>Restablecer</button>
         </div>
       </form>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="mr-auto text-xs text-ink-muted lg:hidden" aria-live="polite">{count} {count === 1 ? "producto" : "productos"}</span>
-        {Object.entries({
-          q: params.get("q"),
-          desde: min && `Desde S/ ${min}`,
-          hasta: max && `Hasta S/ ${max}`,
-          disponibilidad: params.get("disponibilidad") && (params.get("disponibilidad") === "agotado" ? "Agotado" : "En stock"),
-        }).map(([key, label]) => label && (
-          <button type="button" key={key} className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full bg-blush px-3 py-2 text-xs text-wine" onClick={() => navigate({ [key]: "" })} aria-label={`Quitar filtro ${label}`}>
-            <span className="truncate">{label}</span><X className="size-3.5 shrink-0" />
+      <div className="mt-3 flex flex-wrap items-center gap-3 max-[749px]:has-[:only-child]:mt-0">
+        <form role="search" className="hidden w-full max-w-xs items-center border-b border-black/20 min-[750px]:flex"
+          onSubmit={(event) => {
+            event.preventDefault();
+            navigate({ q: String(new FormData(event.currentTarget).get("q") || "").trim() });
+          }}>
+          <input type="search" name="q" defaultValue={query} placeholder="Buscar producto o tono" aria-label="Buscar en el catálogo" className="min-w-0 flex-1 py-2" />
+          <button type="submit" aria-label="Buscar" className="grid size-10 cursor-pointer place-items-center"><Search className="size-4" /></button>
+        </form>
+        {tags.map((tag, i) => (
+          <button type="button" key={i} className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-black/20 px-3 py-2 text-xs" onClick={tag.clear} aria-label={`Quitar filtro ${tag.label}`}>
+            <span className="truncate">{tag.label}</span><X className="size-3" />
           </button>
         ))}
+        {params.has("coleccion") && (
+          <button type="button" className="min-h-10 cursor-pointer underline underline-offset-4" onClick={() => navigate(changeStore(store))}>Ver catálogo completo</button>
+        )}
+        {(tags.length > 0 || category) && (
+          <button type="button" className="min-h-10 cursor-pointer underline underline-offset-4 max-[749px]:hidden" onClick={reset}>Eliminar todos los filtros</button>
+        )}
       </div>
     </div>
   );

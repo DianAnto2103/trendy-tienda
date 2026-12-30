@@ -3,80 +3,86 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Suspense } from "react";
 import { ProductCard } from "@/features/catalog/components/product-card";
-import { getPublicCatalog, getPublicCategories } from "@/features/catalog/queries";
-import { cn } from "@/lib/utils";
+import { getPublicCatalog } from "@/features/catalog/queries";
+import { storefrontCategories, type Store } from "@/features/catalog/taxonomy";
+import { CategoryShelf } from "./category-shelf";
 
-type StorefrontProps = { store: "collection" | "store" };
+const sections = [
+  {
+    title: "Descubre más en Trendy",
+    items: [
+      ["Catálogo Trendy Collection", "", "rubor-y-labial-cooling-water-jelly-milk-chill-red"],
+      ["SETS", "sets", "laneige-glassy-lip-minis"],
+      ["Best Sellers", "best-sellers", "patrick-ta-major-headlines-double-take-creme-powder-blush-duo"],
+    ],
+  },
+  {
+    title: "¡Nuestras Ofertas!",
+    items: [
+      ["SALE", "sale", "rubor-y-labial-cooling-water-jelly-milk-chill-red"],
+      ["50% OFF", "50-off", "elf-camo-blush"],
+    ],
+  },
+] as const;
 
-async function StoreSelection({ store }: StorefrontProps) {
-  const [products, categories] = await Promise.all([
-    getPublicCatalog({ store }),
-    getPublicCategories(),
-  ]);
-  const catalog = `/catalogo?tienda=${store}`;
-  const beauty = store === "collection";
-  const available = products.filter((product) => product.variants.some((v) => v.stock_quantity > 0));
-  const tiles = categories.flatMap((category) => {
-    if (category.store !== store) return [];
-    const cover = [...available, ...products].find((item) => item.category_id === category.id);
-    return cover ? [{ ...category, image: cover.imageUrl }] : [];
-  });
-
-  if (!tiles.length && !products.length) {
-    return (
-      <div className="py-14 text-center">
-        <p>Pronto encontrarás más productos en esta tienda.</p>
-        <Link className="mt-4 inline-block text-wine underline" href="/catalogo">Ver todo el catálogo</Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-[1440px] space-y-12 px-4 pb-14 pt-6 sm:space-y-16 sm:px-7 sm:py-14 lg:px-12">
-      {tiles.length > 0 && (
-        <section aria-label="Categorías">
-          <h2 className="mb-6 text-center font-serif text-3xl font-medium tracking-tight text-wine sm:mb-9 sm:text-4xl">Compra por categoría</h2>
-          <div className={cn("grid gap-x-3 gap-y-6 sm:gap-x-5", beauty ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-8" : "grid-cols-3")}>
-            {tiles.map((tile) => (
-              <Link key={tile.id} href={`${catalog}&categoria=${tile.slug}`} className="group text-center text-sm font-medium text-ink hover:text-wine sm:text-base">
-                <div className={cn("relative mx-auto mb-3 overflow-hidden bg-nude", beauty ? "aspect-square w-4/5 rounded-full sm:w-full" : "aspect-square sm:aspect-[4/3]")}>
-                  <Image
-                    src={tile.image}
-                    alt=""
-                    fill
-                    sizes={beauty ? "(max-width: 640px) 40vw, (max-width: 1024px) 23vw, 160px" : "(max-width: 1440px) 32vw, 430px"}
-                    className="object-contain mix-blend-multiply transition-transform duration-500 motion-safe:group-hover:scale-110"
-                  />
-                </div>
-                {tile.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-      <section>
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-t pt-9 sm:mb-9 sm:pt-12">
-          <h2 className="font-serif text-3xl font-medium tracking-tight text-wine sm:text-4xl">
-            {beauty ? "Favoritos de belleza" : "Selección de Trendy Store"}
-          </h2>
-          <Link href={catalog} className="inline-flex items-center gap-2 text-sm font-medium text-wine hover:underline">
-            Ver todos los productos <ArrowRight className="size-4" />
+function CollectionLinks() {
+  return sections.map(({ title, items }) => (
+    <section key={title} className="py-[27px] md:py-9">
+      <h2 className="mb-6 text-[30px] font-bold leading-tight tracking-[.02em] md:mb-[30px] md:text-[40px]">{title}</h2>
+      <div className="grid gap-5 min-[990px]:grid-cols-2 min-[990px]:gap-7">
+        {items.map(([name, slug, photo]) => (
+          <Link
+            className="group relative block aspect-square overflow-hidden bg-[#f5f5f5]"
+            key={name}
+            href={`/catalogo?tienda=collection${slug ? "&coleccion=" + slug : ""}`}
+          >
+            <Image src={`/images/catalog/${photo}.jpg`} alt="" fill sizes="(max-width: 989px) 100vw, (max-width: 1600px) 48vw, 736px" className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]" />
+            <h3 className="absolute inset-x-0 top-0 p-[22px] text-[clamp(22px,2.5vw,32px)] font-extrabold leading-tight text-[#852c42] [text-shadow:0_1px_8px_white]">
+              {name} <ArrowRight className="inline size-5 transition-transform group-hover:translate-x-1" aria-hidden />
+            </h3>
           </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-4 lg:gap-6">
-          {(available.length ? available : products).slice(0, 4).map((product) => (
-            <ProductCard product={product} key={product.id} />
-          ))}
-        </div>
-      </section>
-    </div>
+        ))}
+      </div>
+    </section>
+  ));
+}
+
+async function StoreProducts() {
+  let products;
+  try {
+    products = await getPublicCatalog({ store: "store", limit: 4 });
+  } catch {
+    return <p role="status" className="p-5 text-sm">No pudimos cargar los productos. Intenta nuevamente más tarde.</p>;
+  }
+  return (
+    <section aria-label="Productos de Trendy Store" className="py-9">
+      <div className="grid grid-cols-2 gap-4 min-[990px]:grid-cols-4 min-[990px]:gap-7">
+        {products.map((product) => <ProductCard product={product} key={product.id} />)}
+      </div>
+      <div className="mt-8 text-center">
+        <Link href="/catalogo?tienda=store" className="inline-block bg-[#121212] px-8 py-3 text-[15px] tracking-wider text-white hover:bg-wine">
+          Ver todo
+        </Link>
+      </div>
+    </section>
   );
 }
 
-export function Storefront({ store }: StorefrontProps) {
+export function Storefront({ store }: { store: Store }) {
+  const beauty = store === "collection";
+  const categories = storefrontCategories.filter((category) => category.store === store);
   return (
-    <Suspense fallback={<p role="status" className="p-14 text-center text-wine">Cargando selección…</p>}>
-      <StoreSelection store={store} />
-    </Suspense>
+    <div className="mx-auto max-w-[1600px] px-[15px] pb-10 text-[#121212] min-[750px]:px-[50px]">
+      {beauty && <CollectionLinks />}
+      <section aria-label="Categorías" className="py-[27px] min-[750px]:py-9">
+        <h2 className="mb-5 mt-[18px] text-xl font-bold leading-[1.3] tracking-[.025em] min-[750px]:mb-[30px] min-[750px]:text-2xl">Categorías</h2>
+        <CategoryShelf categories={categories} carousel={beauty} />
+      </section>
+      {!beauty && (
+        <Suspense fallback={<p role="status" className="py-5 text-sm">Cargando productos…</p>}>
+          <StoreProducts />
+        </Suspense>
+      )}
+    </div>
   );
 }

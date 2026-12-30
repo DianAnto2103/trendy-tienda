@@ -12,7 +12,7 @@ interface SearchPanelProps {
   suggestions: string[];
 }
 
-type SearchProduct = { name: string; slug: string; imageUrl: string; priceCents: number };
+type SearchProduct = { name: string; slug: string; variantId?: string; imageUrl: string; priceCents: number };
 type SearchResponse = { query: string; products: SearchProduct[]; failed?: boolean };
 
 export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
@@ -120,7 +120,7 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
               {result?.products.map((product) => (
                 <li key={product.slug}>
                   <Link
-                    href={productHref(product.slug)}
+                    href={productHref(product.slug, product.variantId)}
                     onClick={onClose}
                     className="group flex items-center gap-4 py-3 text-sm hover:text-wine"
                   >

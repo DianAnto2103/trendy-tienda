@@ -1,5 +1,6 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { displayNames } from "@/features/catalog/variant-groups";
 import { reconcileCart } from "./availability";
 import type { CartItem } from "./cart-context";
 
@@ -30,7 +31,11 @@ export async function checkCart(items: CartItem[], signal: AbortSignal) {
         .abortSignal(signal),
     ]);
     if (variants.error || products.error) throw new Error("No se pudo verificar la bolsa.");
-    result.push(...reconcileCart(batch, variants.data, products.data));
+    const checked = reconcileCart(batch, variants.data, products.data);
+    for (const item of checked) {
+      const names = displayNames(item.productSlug, item.variantName);
+      result.push(names ? { ...item, ...names } : item);
+    }
   }
   return result;
 }

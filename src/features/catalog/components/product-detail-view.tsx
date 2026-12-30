@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { PublicProduct } from "@/features/catalog/queries";
+import { storeCatalog } from "@/features/catalog/taxonomy";
 import { productHref } from "@/features/catalog/utils";
 import { ProductGallery } from "./product-gallery";
 import { Price, PurchaseControls, useProductChoice, VariantOptions } from "./product-options";
@@ -16,7 +17,8 @@ export function ProductDetailView({ product }: { product: PublicProduct }) {
   const isStore = product.store === "store";
   const query = new URLSearchParams();
   if (product.store) query.set("tienda", product.store);
-  if (category) query.set("categoria", category.slug);
+  if (category?.slug === "sets") query.set("coleccion", "sets");
+  else if (category && category.slug !== storeCatalog) query.set("categoria", category.slug);
   const body = product.description?.trim();
   const summary = product.short_description?.trim();
 
@@ -32,12 +34,12 @@ export function ProductDetailView({ product }: { product: PublicProduct }) {
         <span aria-current="page" className="truncate">{product.name}</span>
       </nav>
       <div className="grid gap-6 md:grid-cols-2 md:gap-10 xl:gap-20">
-        <ProductGallery key={image} image={image} name={product.name} photos={product.images} />
+        <ProductGallery key={choice.variant?.id ?? image} image={image} name={choice.variant?.tone ? `${product.name} · ${choice.variant.name}` : product.name} photos={choice.variant?.gallery ?? product.images} />
         <div className="w-full min-w-0 max-w-xl self-start lg:pt-5">
           {product.vendor ? (
             <p className="text-xs font-semibold uppercase tracking-[.18em] text-wine">{product.vendor}</p>
           ) : null}
-          <h1 className="mt-2 text-balance font-serif text-3xl font-medium leading-tight tracking-tight text-wine sm:text-4xl lg:text-[2.8rem]">{product.name}</h1>
+          <h1 className="mt-2 text-balance text-[28px] font-semibold leading-tight tracking-[.02em] text-[#121212] sm:text-4xl lg:text-[40px]">{product.name}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3 border-b pb-5">
             <Price choice={choice} />
             {original ? <span className="rounded-sm bg-blush px-2 py-1 text-xs font-semibold text-wine">−{Math.round((1 - choice.price / original) * 100)}%</span> : null}

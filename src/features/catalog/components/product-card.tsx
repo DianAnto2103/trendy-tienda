@@ -17,24 +17,24 @@ export function ProductCard({ product }: { product: PublicProduct }) {
   const discount = original ? Math.round((1 - price / original) * 100) : 0;
   const swatches = product.variants.length > 1 && product.variants.every((item) => item.shade_hex);
   const more = product.variants.length - 4;
-  const brand = product.vendor || product.category?.name;
+  const brand = product.vendor;
   const modal = () => dialog.current?.showModal();
   const close = () => dialog.current?.close();
 
   return (
     <article className="group flex min-w-0 flex-col">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-sm bg-nude/55">
+      <div className="relative aspect-square w-full overflow-hidden bg-[#f5f5f5]">
         <Link href={href} aria-label={product.name} className="absolute inset-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wine">
           <Image
             src={image}
             alt={product.name}
             fill
             sizes="(max-width: 767px) 47vw, (max-width: 1023px) 31vw, (max-width: 1440px) 24vw, 320px"
-            className="object-contain mix-blend-multiply transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
+            className="object-contain transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
           />
         </Link>
         {soldOut || discount > 0 ? (
-          <span className={cn("pointer-events-none absolute left-2 top-2 rounded-sm px-2 py-1 text-[11px] font-semibold sm:left-3 sm:top-3", soldOut ? "bg-white text-ink-muted" : "bg-wine text-white")}>
+          <span className={cn("pointer-events-none absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs tracking-wide", soldOut ? "bg-[#121212] text-white" : "bg-wine text-white")}>
             {soldOut ? "Agotado" : `−${discount}%`}
           </span>
         ) : null}
@@ -43,16 +43,16 @@ export function ProductCard({ product }: { product: PublicProduct }) {
           onClick={modal}
           aria-haspopup="dialog"
           aria-label={`Vista rápida de ${product.name}`}
-          className="absolute bottom-2 right-2 flex size-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/95 text-xs font-medium text-wine shadow-sm transition hover:bg-wine hover:text-white md:bottom-4 md:left-1/2 md:w-auto md:-translate-x-1/2 md:whitespace-nowrap md:rounded-md md:px-5 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-coarse:opacity-100"
+          className="absolute bottom-2 right-2 flex size-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/95 text-xs font-medium text-wine shadow-sm transition hover:bg-wine hover:text-white md:bottom-4 md:right-4 md:whitespace-nowrap md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-coarse:opacity-100"
         >
-          <Eye className="size-4" strokeWidth={1.7} /><span className="hidden md:inline">Vista rápida</span>
+          <Eye className="size-4" strokeWidth={1.7} />
         </button>
       </div>
 
       <div className="mt-3 flex flex-1 flex-col">
         {brand && <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-wine">{brand}</p>}
         <h3 className="mt-1">
-          <Link href={href} className="line-clamp-2 text-sm font-medium leading-snug text-ink hover:underline sm:text-base">{product.name}</Link>
+          <Link href={href} className="line-clamp-2 text-sm font-normal leading-snug tracking-wide text-[#121212] hover:underline">{product.name}</Link>
         </h3>
         {swatches ? (
           <div className="mt-2 flex flex-wrap items-center gap-0.5">
@@ -72,16 +72,16 @@ export function ProductCard({ product }: { product: PublicProduct }) {
             {more > 0 && <button type="button" className="h-8 cursor-pointer px-1 text-xs font-medium text-wine" onClick={modal} aria-label="Ver todas las opciones">+{more}</button>}
           </div>
         ) : product.variants.length > 1 ? (
-          <button type="button" className="mt-2 w-fit max-w-full cursor-pointer truncate text-left text-xs text-ink-muted hover:underline" onClick={modal}>
-            {product.variants.length} opciones
+          <button type="button" className="mt-2 w-fit max-w-full cursor-pointer truncate text-left text-xs text-wine underline underline-offset-4" onClick={modal}>
+            {product.variants.length} {product.optionName?.startsWith("Tono") && !variant?.size ? "tonos" : "opciones"}
           </button>
         ) : null}
-        <div className="mt-auto pt-2">
+        <div className="pt-2">
           <Price choice={choice} compact />
           <button
             type="button"
             disabled={soldOut || (product.variants.length < 2 && !choice.canAdd)}
-            className="mt-3 flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-wine/35 px-1 text-xs font-medium text-wine transition-colors hover:bg-blush disabled:cursor-not-allowed disabled:border-border disabled:text-ink-muted sm:text-sm"
+            className={cn("mt-3 min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-wine/35 px-1 text-xs font-medium text-wine transition-colors hover:bg-blush disabled:cursor-not-allowed disabled:border-border disabled:text-ink-muted sm:text-sm", soldOut ? "hidden" : "flex")}
             onClick={() => {
               if (product.variants.length > 1 && (!selected || !choice.canAdd)) modal();
               else choice.add(1);
@@ -108,7 +108,7 @@ export function ProductCard({ product }: { product: PublicProduct }) {
           </div>
           <div className="min-w-0 p-5 sm:p-7">
             {brand && <p className="mb-2 pr-8 text-xs font-semibold uppercase tracking-widest text-wine">{brand}</p>}
-            <h2 className="mb-3 font-serif text-2xl text-wine">{product.name}</h2>
+            <h2 className="mb-3 text-xl font-semibold text-[#121212]">{product.name}</h2>
             <Price choice={choice} />
             <VariantOptions choice={choice} onChange={setSelected} />
             <PurchaseControls key={variant?.id} choice={choice} onAdded={close} />

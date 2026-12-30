@@ -8,16 +8,16 @@ import { cn } from "@/lib/utils";
 
 const campaigns = [
   {
-    desktop: "/images/campaigns/banner-b.jpg",
-    mobile: "/images/campaigns/banner-a.jpg",
-    title: "Descubre los calendarios de Adviento de belleza de 7 y 12 días",
-    href: "/catalogo?tienda=collection&categoria=especiales",
-  },
-  {
     desktop: "/images/campaigns/banner-d.jpg",
     mobile: "/images/campaigns/banner-c.jpg",
     title: "Regalo sorpresa por compras desde S/ 500. Explorar productos",
     href: "/catalogo?tienda=collection",
+  },
+  {
+    desktop: "/images/campaigns/banner-b.jpg",
+    mobile: "/images/campaigns/banner-a.jpg",
+    title: "Descubre los calendarios de Adviento de belleza de 7 y 12 días",
+    href: "/catalogo?tienda=collection&categoria=especiales",
   },
 ];
 
@@ -31,7 +31,7 @@ export function CollectionCampaigns() {
   }
 
   return (
-    <section aria-label="Campañas de Trendy Collection" className="mx-auto max-w-[1440px]">
+    <section aria-label="Campañas de Trendy Collection" className="mt-5 w-full">
       <div
         aria-live="polite"
         onTouchStart={(event) => { touch.current = event.touches[0].clientX; }}
@@ -42,9 +42,9 @@ export function CollectionCampaigns() {
           touch.current = null;
         }}
       >
-        <Link href={current.href} className="relative block aspect-[1080/1400] bg-blush sm:aspect-[1800/844]">
+        <Link href={current.href} className="relative block aspect-[1080/1400] bg-blush min-[750px]:aspect-[1800/844]">
           <picture>
-            <source media="(max-width: 639px)" srcSet={current.mobile} />
+            <source media="(max-width: 749px)" srcSet={current.mobile} />
             <Image src={current.desktop} alt={current.title} fill unoptimized loading="eager" fetchPriority="high" />
           </picture>
         </Link>
@@ -62,7 +62,7 @@ export function CollectionCampaigns() {
             onClick={() => setIndex(i)}
             className="grid h-11 w-8 cursor-pointer place-items-center"
           >
-            <span className={cn("h-1 w-full rounded-full", index === i ? "bg-wine" : "bg-blush-deep")} />
+            <span className={cn("size-2 rounded-full", index === i ? "bg-wine" : "bg-blush-deep")} />
           </button>
         ))}
         <button type="button" onClick={() => change(1)} aria-label="Siguiente campaña" className="grid size-11 cursor-pointer place-items-center">

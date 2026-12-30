@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { displayPrice, getPublicCatalog } from "@/features/catalog/queries";
-import { defaultVariant } from "@/features/catalog/utils";
+import { selectedVariant } from "@/features/catalog/variant-groups";
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -10,10 +10,11 @@ export async function GET(request: NextRequest) {
   try {
     const matches = await getPublicCatalog({ query, limit: 5 });
     const products = matches.map((item) => {
-      const variant = defaultVariant(item.variants);
+      const variant = selectedVariant(item);
       return {
         name: item.name,
         slug: item.slug,
+        variantId: variant?.id,
         imageUrl: (variant && item.variantImages?.[variant.id]) || item.imageUrl,
         priceCents: displayPrice(item),
       };

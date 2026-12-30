@@ -2,22 +2,25 @@
 
 import { useState } from "react";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
-import { useCart } from "@/features/cart/cart-context";
+import { useCart, type CartItem } from "@/features/cart/cart-context";
 import type { PublicProduct } from "@/features/catalog/queries";
-import { defaultVariant, formatPen, productHref } from "@/features/catalog/utils";
+import { selectedVariant } from "@/features/catalog/variant-groups";
+import { formatPen, productHref } from "@/features/catalog/utils";
 import { cn } from "@/lib/utils";
 
 export function useProductChoice(product: PublicProduct, selectedId: string | null) {
   const cart = useCart();
   const [error, setError] = useState<string | null>(null);
-  const variant = selectedId
-    ? product.variants.find((item) => item.id === selectedId)
-    : defaultVariant(product.variants);
+  const variant = selectedVariant(product, selectedId);
   const stock = variant?.stock_quantity ?? 0;
-  const inBag = cart?.items.find((item) => item.variantId === variant?.id);
-  const remaining = Math.max(0, stock - (inBag?.quantity ?? 0));
+  const lots = variant?.lots ?? (variant ? [{ ...variant, slug: product.slug }] : []);
+  const available = lots.map((lot) => {
+    const quantity = cart?.items.find((item) => item.variantId === lot.id)?.quantity ?? 0;
+    return { lot, units: Math.max(0, lot.stock_quantity - quantity) };
+  });
+  const remaining = available.reduce((total, { units }) => total + units, 0);
   const price = variant?.price_cents ?? product.base_price_cents;
-  const previous = product.compare_at_price_cents;
+  const previous = variant?.reference === undefined ? product.compare_at_price_cents : variant.reference;
   const original = previous && previous > price ? previous : null;
   const image = (variant && product.variantImages?.[variant.id]) || product.imageUrl;
   const href = productHref(product.slug, variant?.id);
@@ -27,17 +30,27 @@ export function useProductChoice(product: PublicProduct, selectedId: string | nu
 
   function add(quantity: number) {
     if (!cart || !variant || !remaining) return false;
-    const message = cart.addItem({
-      productId: product.id,
-      productSlug: product.slug,
-      productName: product.name,
-      variantId: variant.id,
-      variantName: variant.name,
-      shadeHex: variant.shade_hex,
-      priceCents: price,
-      imageUrl: image,
-      maxStock: stock,
-    }, quantity);
+    const lines: CartItem[] = [];
+    let pending = quantity;
+    for (const { lot, units } of available) {
+      const take = Math.min(pending, units);
+      if (take <= 0) continue;
+      lines.push({
+        productId: lot.product_id,
+        productSlug: lot.slug,
+        productName: product.name,
+        variantId: lot.id,
+        variantName: variant.name,
+        shadeHex: variant.shade_hex,
+        priceCents: price,
+        imageUrl: image,
+        quantity: take,
+        maxStock: lot.stock_quantity,
+      });
+      pending -= take;
+    }
+    if (pending || !lines.length) return false;
+    const message = cart.addItems(lines);
     setError(message);
     return !message;
   }
@@ -61,26 +74,51 @@ export function Price({ choice, compact = false }: { choice: Choice; compact?: b
 
 export function VariantOptions({ choice, onChange }: { choice: Choice; onChange: (id: string) => void }) {
   const { product, variant, label, hasOptions, stock } = choice;
+  const sizes = [...new Set(product.variants.flatMap((v) => v.size ? [v.size] : []))];
+  const options = product.variants.filter((v) => !variant?.size || v.size === variant.size);
+
+  function selectSize(size: string) {
+    const candidates = product.variants.filter((v) => v.size === size);
+    const match = candidates.find((v) => v.tone === variant?.tone)
+      ?? candidates.find((v) => v.stock_quantity > 0) ?? candidates[0];
+    if (match) {
+      choice.setError(null);
+      onChange(match.id);
+    }
+  }
   return (
     <>
+      {sizes.length > 0 && (
+        <fieldset className="mt-5">
+          <legend className="text-sm font-medium">Tamaño</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sizes.map((size) => (
+              <button key={size} type="button" aria-pressed={size === variant?.size} onClick={() => selectSize(size)}
+                className="min-h-10 cursor-pointer rounded-full border border-black/40 px-4 text-sm aria-pressed:border-[#121212] aria-pressed:bg-[#121212] aria-pressed:text-white">
+                {size}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {hasOptions || (!variant && product.variants.length > 0) ? (
         <fieldset className="mt-5">
-          <legend className="text-sm font-semibold text-ink">{label}</legend>
+          <legend className="text-sm font-medium text-ink">{label}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
-            {product.variants.map((option) => (
+            {options.map((option) => (
               <button
                 type="button"
                 key={option.id}
                 aria-pressed={option.id === variant?.id}
                 onClick={() => { choice.setError(null); onChange(option.id); }}
                 className={cn(
-                  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-left text-sm text-ink transition-colors hover:border-wine",
-                  option.id === variant?.id ? "border-wine bg-blush text-wine" : "border-border",
-                  !option.stock_quantity && "text-ink-muted line-through"
+                  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-left text-sm transition-colors hover:border-black",
+                  option.id === variant?.id ? "border-[#121212] bg-[#121212] text-white" : "border-black/40 text-ink",
+                  !option.stock_quantity && "line-through opacity-60"
                 )}
               >
                 {option.shade_hex ? <span className="size-4 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: option.shade_hex }} /> : null}
-                {option.name}
+                {option.tone ?? option.name}
                 {!option.stock_quantity && <span className="sr-only">Agotado</span>}
               </button>
             ))}

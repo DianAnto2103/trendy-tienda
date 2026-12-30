@@ -24,6 +24,7 @@ export interface AnnouncementConfig {
 export interface HeroBannerItem {
   id: string;
   src: string;
+  hoverSrc?: string;
   alt: string;
   width: number;
   height: number;

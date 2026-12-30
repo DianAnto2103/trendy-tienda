@@ -35,7 +35,7 @@ interface CartContextValue {
   retryCheck: () => void;
   openBag: () => void;
   closeBag: () => void;
-  addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => string | null;
+  addItems: (items: CartItem[]) => string | null;
   updateQuantity: (variantId: string, quantity: number) => void;
   removeItem: (variantId: string) => void;
   clearBag: () => void;
@@ -169,19 +169,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setVerification(null);
   }, []);
 
-  const addItem = useCallback(
-    (incoming: Omit<CartItem, "quantity">, quantity = 1) => {
-      const prev = readStoredCart();
-      const index = prev.findIndex((item) => item.variantId === incoming.variantId);
-      const total = (prev[index]?.quantity ?? 0) + quantity;
-      if (!Number.isSafeInteger(quantity) || quantity <= 0 || total > incoming.maxStock) {
-        return "La cantidad solicitada supera las unidades disponibles.";
+  const addItems = useCallback(
+    (items: CartItem[]) => {
+      const next = [...readStoredCart()];
+      for (const incoming of items) {
+        const index = next.findIndex((item) => item.variantId === incoming.variantId);
+        const quantity = (next[index]?.quantity ?? 0) + incoming.quantity;
+        if (!Number.isSafeInteger(incoming.quantity) || incoming.quantity <= 0 || quantity > incoming.maxStock) {
+          return "La cantidad solicitada supera las unidades disponibles.";
+        }
+        const item = { ...incoming, quantity };
+        if (index === -1) next.push(item);
+        else next[index] = item;
       }
-
-      const next = [...prev];
-      const item = { ...incoming, quantity: total };
-      if (index === -1) next.push(item);
-      else next[index] = item;
 
       if (!writeStoredCart(next)) {
         return "No se pudo guardar tu bolsa en este navegador.";
@@ -234,7 +234,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       retryCheck,
       openBag,
       closeBag,
-      addItem,
+      addItems,
       updateQuantity,
       removeItem,
       clearBag,
@@ -248,7 +248,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       retryCheck,
       openBag,
       closeBag,
-      addItem,
+      addItems,
       updateQuantity,
       removeItem,
       clearBag,

@@ -9,7 +9,7 @@ interface AnnouncementBarProps {
 export function AnnouncementBar({ config, socialLinks }: AnnouncementBarProps) {
   return (
     <div className="bg-blush border-b border-border/70">
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center px-4 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:px-6 lg:px-10">
+      <div className="mx-auto grid min-h-[38px] max-w-[1600px] grid-cols-1 items-center px-4 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:px-[30px]">
         <div className="hidden sm:flex items-center">
           <SocialLinks links={socialLinks} iconClassName="size-[15px]" />
         </div>

@@ -42,6 +42,7 @@ export type CategoryRow = {
 };
 
 export type ProductRow = {
+  attributes?: Json;
   id: string;
   category_id: string | null;
   name: string;

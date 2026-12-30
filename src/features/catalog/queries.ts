@@ -1,7 +1,10 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { defaultVariant, formatPen, resolveProductImage } from "@/features/catalog/utils";
+import { displayNames, groupProducts, selectedVariant, withVariantPhoto, type CatalogVariant } from "./variant-groups";
+import { formatPen, resolveProductImage } from "@/features/catalog/utils";
+import { inCategory, inCollection, merchandising, storeFor, type Store } from "./taxonomy";
 import { previewCategories, previewProducts } from "./preview";
 import type {
   CategoryRow,
@@ -11,12 +14,12 @@ import type {
 
 export { formatPen, resolveProductImage };
 
-type Store = "collection" | "store";
 type PublicCategory = CategoryRow & { store: Store };
 
 export interface PublicProduct extends ProductRow {
   category: Pick<CategoryRow, "id" | "name" | "slug"> | null;
-  variants: ProductVariantRow[];
+  variants: CatalogVariant[];
+  initialVariantId?: string;
   imageUrl: string;
   images?: string[];
   vendor?: string;
@@ -24,6 +27,8 @@ export interface PublicProduct extends ProductRow {
   optionName?: string;
   variantImages?: Record<string, string>;
   snapshot?: boolean;
+  priceGroup?: string;
+  shopifyOrder?: number;
   store?: Store;
 }
 
@@ -34,12 +39,6 @@ export interface CatalogFilters {
   limit?: number;
   store?: Store;
   collection?: string;
-}
-
-const STORE_CATEGORIES = new Set(["salud-y-cuidado-personal", "juguetes", "ropa-y-calzado"]);
-
-function storeFor(slug?: string): Store {
-  return slug && STORE_CATEGORIES.has(slug) ? "store" : "collection";
 }
 
 export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => {
@@ -57,10 +56,36 @@ export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => 
   return data.map((row) => ({ ...row, store: storeFor(row.slug) }));
 });
 
+type ImageRow = { product_id: string; variant_id: string | null; url: string; is_primary: boolean; sort_order: number };
+
+async function fetchImages(): Promise<ImageRow[]> {
+  // product_images aún no figura en types/database.ts
+  const supabase = (await createSupabaseServerClient()) as unknown as SupabaseClient;
+  const query = supabase.from("product_images").select("product_id, variant_id, url, is_primary, sort_order");
+  const { data, error } = await query.order("is_primary", { ascending: false }).order("sort_order").limit(1000);
+  // Las instalaciones anteriores pueden no tener aún la tabla de imágenes.
+  if (error?.code === "42P01" || error?.code === "PGRST205") return [];
+  if (error) throw new Error("No se pudieron cargar las imágenes.");
+  // Solo rutas locales o de Supabase Storage: next/image rechaza otros dominios.
+  return (data as unknown as ImageRow[]).filter(
+    (row) => {
+      if (row.url.startsWith("/images/")) return true;
+      try {
+        const url = new URL(row.url);
+        return url.protocol === "https:" && url.hostname.endsWith(".supabase.co")
+          && url.pathname.startsWith("/storage/v1/object/public/");
+      } catch {
+        return false;
+      }
+    }
+  );
+}
+
 function assembleProducts(
   products: ProductRow[],
   categories: Pick<CategoryRow, "id" | "name" | "slug">[],
-  variants: ProductVariantRow[]
+  variants: ProductVariantRow[],
+  images: ImageRow[]
 ): PublicProduct[] {
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const variantsByProduct = new Map<string, ProductVariantRow[]>();
@@ -70,37 +95,33 @@ function assembleProducts(
     variantsByProduct.set(variant.product_id, list);
   }
 
-  return products.map((product) => {
+  return products.map(({ attributes, ...product }) => {
     const cat = product.category_id ? categoryById.get(product.category_id) : null;
-    return {
+    const photos = images.filter((image) => image.product_id === product.id);
+    const main = photos.find((image) => image.is_primary && !image.variant_id)
+      ?? photos.find((image) => !image.variant_id) ?? photos[0];
+    const rest = photos.filter((image) => image !== main);
+    return withVariantPhoto({
       ...product,
+      ...merchandising(attributes),
       category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : null,
       store: storeFor(cat?.slug),
       variants: variantsByProduct.get(product.id) ?? [],
-      imageUrl: resolveProductImage(cat?.slug),
-    };
+      imageUrl: main?.url ?? "/images/catalog/sin-foto.svg",
+      images: rest.map((image) => image.url),
+      variantImages: Object.fromEntries(
+        photos.flatMap((image) => (image.variant_id ? [[image.variant_id, image.url]] : []))
+      ),
+    });
   });
 }
 
 export function displayPrice(product: PublicProduct) {
-  return defaultVariant(product.variants)?.price_cents ?? product.base_price_cents;
+  return selectedVariant(product)?.price_cents ?? product.base_price_cents;
 }
 
 function normalize(text: string) {
   return text.normalize("NFD").replace(/[\u0300-\u036f.]/g, "").toLowerCase().trim();
-}
-
-function belongsToCollection(product: PublicProduct, collection: string) {
-  if (product.collections?.includes(collection) || product.category?.slug === collection) return true;
-  // La copia local conserva las colecciones originales de Shopify.
-  if (product.snapshot || product.collections) return false;
-  if (collection === "nuevos-productos") return true;
-  const original = product.compare_at_price_cents;
-  if (!original) return false;
-  const price = displayPrice(product);
-  if (collection === "sale") return price < original;
-  if (collection === "50-off") return price * 2 === original;
-  return false;
 }
 
 function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
@@ -109,10 +130,12 @@ function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
   const items = products.filter((product) => {
     if (product.status !== "active") return false;
     if (filters.store && product.store !== filters.store) return false;
-    if (category && product.category?.slug.toLowerCase() !== category) return false;
-    if (filters.collection && !belongsToCollection(product, filters.collection)) return false;
+    if (category && !inCategory(product, category)) return false;
+    if (filters.collection && !inCollection(product, filters.collection, displayPrice(product))) return false;
     if (!words.length) return true;
+    const names = displayNames(product.slug, product.variants[0]?.name);
     const content = normalize([
+      names?.productName, names?.variantName,
       product.name, product.vendor, product.short_description, product.category?.name,
       ...product.variants.map((v) => v.name),
     ].join(" "));
@@ -126,16 +149,23 @@ function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
   } else if (filters.sort === "newest" || filters.collection === "nuevos-productos") {
     items.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   } else {
-    items.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+    items.sort((a, b) => {
+      if (filters.store === "store") {
+        const difference = (a.shopifyOrder ?? Infinity) - (b.shopifyOrder ?? Infinity);
+        if (difference) return difference;
+      }
+      const hasPhoto = (p: PublicProduct) => Number(!p.imageUrl.endsWith("/sin-foto.svg"));
+      return hasPhoto(b) - hasPhoto(a) || Number(b.is_featured) - Number(a.is_featured);
+    });
   }
-  return filters.limit && filters.limit > 0 ? items.slice(0, filters.limit) : items;
+  return items;
 }
 
 const readCatalog = cache(async (): Promise<PublicProduct[]> => {
   if (!isSupabaseConfigured()) return previewProducts;
 
   const supabase = await createSupabaseServerClient();
-  const [categories, products, variants] = await Promise.all([
+  const [categories, products, variants, images] = await Promise.all([
     getPublicCategories(),
     supabase
       .from("products")
@@ -149,13 +179,19 @@ const readCatalog = cache(async (): Promise<PublicProduct[]> => {
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
+    fetchImages(),
   ]);
   if (products.error || variants.error) throw new Error("No se pudo cargar el catálogo.");
-  return assembleProducts(products.data, categories, variants.data);
+  return assembleProducts(products.data, categories, variants.data, images);
 });
 
-export async function getPublicCatalog(filters: CatalogFilters = {}): Promise<PublicProduct[]> {
+export async function getCatalogRows(filters: CatalogFilters = {}) {
   return filterProducts(await readCatalog(), filters);
+}
+
+export async function getPublicCatalog(filters: CatalogFilters = {}): Promise<PublicProduct[]> {
+  const items = groupProducts(await getCatalogRows(filters));
+  return filters.limit && filters.limit > 0 ? items.slice(0, filters.limit) : items;
 }
 
 function relatedProducts(product: PublicProduct, options: PublicProduct[]) {
@@ -169,53 +205,17 @@ function relatedProducts(product: PublicProduct, options: PublicProduct[]) {
 }
 
 export const getPublicProductBySlug = cache(async (slug: string) => {
-  if (!isSupabaseConfigured()) {
-    const product = previewProducts.find((row) => row.status === "active" && row.slug === slug) ?? null;
-    return { product, related: product ? relatedProducts(product, previewProducts) : [] };
-  }
+  const rows = await readCatalog();
+  const original = rows.find((row) => row.slug === slug && row.status === "active");
+  if (!original) return { product: null, related: [] };
 
-  const supabase = await createSupabaseServerClient();
-  const { data: product, error } = await supabase
-    .from("products")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "active")
-    .maybeSingle();
-
-  if (error) throw new Error("No se pudo cargar el producto.");
-  if (!product) return { product: null, related: [] };
-
-  const relatedQuery = supabase
-    .from("products")
-    .select("*")
-    .eq("status", "active")
-    .neq("id", product.id)
-    .order("is_featured", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(4);
-
-  const { data: related, error: relatedError } = await (product.category_id
-    ? relatedQuery.eq("category_id", product.category_id)
-    : relatedQuery.is("category_id", null));
-  if (relatedError) throw new Error("No se pudieron cargar los productos relacionados.");
-
-  const products = [product, ...related];
-  const [categories, variants] = await Promise.all([
-    product.category_id
-      ? supabase.from("categories").select("id, name, slug")
-          .eq("is_active", true)
-          .eq("id", product.category_id)
-      : { data: [], error: null },
-    supabase
-      .from("product_variants")
-      .select("*")
-      .eq("is_active", true)
-      .in("product_id", products.map((p) => p.id))
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }),
-  ]);
-  if (categories.error || variants.error) throw new Error("No se pudo cargar el detalle del producto.");
-
-  const [main, ...others] = assembleProducts(products, categories.data, variants.data);
-  return { product: main, related: relatedProducts(main, others) };
+  const catalog = groupProducts(rows.filter((row) => row.store === original.store && row.status === "active"));
+  const group = catalog.find((item) => item.id === original.id ||
+    item.variants.some((v) => v.lots?.some((lot) => lot.product_id === original.id)));
+  if (!group) return { product: null, related: [] };
+  // También se puede abrir un enlace guardado antes de agrupar los tonos.
+  const product = group.initialVariantId
+    ? { ...group, initialVariantId: original.variants[0]?.id }
+    : group;
+  return { product, related: relatedProducts(product, catalog) };
 });
