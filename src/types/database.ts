@@ -41,8 +41,18 @@ export type CategoryRow = {
   updated_at: string;
 };
 
+export type ProductAttributes = {
+  finish?: string;
+  coverage?: string;
+  skinTypes?: string[];
+  benefits?: string[];
+  certifications?: string[];
+  size?: string;
+  ingredients?: string;
+  howToUse?: string;
+};
+
 export type ProductRow = {
-  attributes?: Json;
   id: string;
   category_id: string | null;
   name: string;
@@ -53,6 +63,8 @@ export type ProductRow = {
   compare_at_price_cents: number | null;
   status: ProductStatus;
   is_featured: boolean;
+  // Opcional: la columna existe solo tras aplicar la migración 0006.
+  attributes?: ProductAttributes | null;
   created_at: string;
   updated_at: string;
 };
@@ -70,6 +82,18 @@ export type ProductVariantRow = {
   sort_order: number;
   created_at: string;
   updated_at: string;
+};
+
+export type ProductImageRow = {
+  id: string;
+  product_id: string;
+  variant_id: string | null;
+  storage_path: string;
+  url: string;
+  alt_text: string;
+  is_primary: boolean;
+  sort_order: number;
+  created_at: string;
 };
 
 export type OrderRow = {
@@ -175,6 +199,7 @@ export type Database = {
           compare_at_price_cents?: number | null;
           status?: ProductStatus;
           is_featured?: boolean;
+          attributes?: ProductAttributes;
           updated_at?: string;
         };
         Relationships: [];
@@ -206,6 +231,27 @@ export type Database = {
           is_active?: boolean;
           sort_order?: number;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      product_images: {
+        Row: ProductImageRow;
+        Insert: {
+          id?: string;
+          product_id: string;
+          variant_id?: string | null;
+          storage_path: string;
+          url: string;
+          alt_text?: string;
+          is_primary?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          variant_id?: string | null;
+          alt_text?: string;
+          is_primary?: boolean;
+          sort_order?: number;
         };
         Relationships: [];
       };

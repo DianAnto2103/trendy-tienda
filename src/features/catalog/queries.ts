@@ -61,11 +61,22 @@ type ImageRow = { product_id: string; variant_id: string | null; url: string; is
 async function fetchImages(): Promise<ImageRow[]> {
   // product_images aún no figura en types/database.ts
   const supabase = (await createSupabaseServerClient()) as unknown as SupabaseClient;
-  const query = supabase.from("product_images").select("product_id, variant_id, url, is_primary, sort_order");
-  const { data, error } = await query.order("is_primary", { ascending: false }).order("sort_order").limit(1000);
-  // Las instalaciones anteriores pueden no tener aún la tabla de imágenes.
-  if (error?.code === "42P01" || error?.code === "PGRST205") return [];
-  if (error) throw new Error("No se pudieron cargar las imágenes.");
+  // Supabase entrega como máximo 1000 filas por consulta: se leen por tandas.
+  const data: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await supabase
+      .from("product_images")
+      .select("product_id, variant_id, url, is_primary, sort_order")
+      .order("is_primary", { ascending: false })
+      .order("sort_order")
+      .order("id")
+      .range(from, from + 999);
+    // Las instalaciones anteriores pueden no tener aún la tabla de imágenes.
+    if (page.error?.code === "42P01" || page.error?.code === "PGRST205") return [];
+    if (page.error) throw new Error("No se pudieron cargar las imágenes.");
+    data.push(...page.data);
+    if (page.data.length < 1000) break;
+  }
   // Solo rutas locales o de Supabase Storage: next/image rechaza otros dominios.
   return (data as unknown as ImageRow[]).filter(
     (row) => {
@@ -101,7 +112,7 @@ function assembleProducts(
     const main = photos.find((image) => image.is_primary && !image.variant_id)
       ?? photos.find((image) => !image.variant_id) ?? photos[0];
     const rest = photos.filter((image) => image !== main);
-    return withVariantPhoto({
+    const assembled = withVariantPhoto({
       ...product,
       ...merchandising(attributes),
       category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : null,
@@ -113,6 +124,11 @@ function assembleProducts(
         photos.flatMap((image) => (image.variant_id ? [[image.variant_id, image.url]] : []))
       ),
     });
+    // Sin foto propia: se usa la local solo si el slug coincide exactamente.
+    const local = previewProducts.find((item) => item.slug === product.slug);
+    return !main && local && assembled.imageUrl === "/images/catalog/sin-foto.svg"
+      ? { ...assembled, imageUrl: local.imageUrl, images: local.images }
+      : assembled;
   });
 }
 

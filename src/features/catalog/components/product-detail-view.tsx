@@ -7,6 +7,7 @@ import type { PublicProduct } from "@/features/catalog/queries";
 import { storeCatalog } from "@/features/catalog/taxonomy";
 import { productHref } from "@/features/catalog/utils";
 import { ProductGallery } from "./product-gallery";
+import { ProductAttributesPanel } from "./product-attributes-panel";
 import { Price, PurchaseControls, useProductChoice, VariantOptions } from "./product-options";
 
 export function ProductDetailView({ product }: { product: PublicProduct }) {
@@ -56,6 +57,7 @@ export function ProductDetailView({ product }: { product: PublicProduct }) {
               <p className="mt-3 whitespace-pre-line break-words text-sm leading-7 text-ink-muted">{body}</p>
             </section>
           ) : null}
+          <ProductAttributesPanel attributes={product.attributes} />
         </div>
       </div>
     </div>

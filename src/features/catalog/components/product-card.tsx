@@ -29,6 +29,7 @@ export function ProductCard({ product }: { product: PublicProduct }) {
             src={image}
             alt={product.name}
             fill
+            unoptimized={image.startsWith("http")}
             sizes="(max-width: 767px) 47vw, (max-width: 1023px) 31vw, (max-width: 1440px) 24vw, 320px"
             className="object-contain transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
           />
@@ -104,7 +105,7 @@ export function ProductCard({ product }: { product: PublicProduct }) {
         <div className="relative grid min-w-0 md:grid-cols-2">
           <button type="button" className="absolute right-3 top-3 z-10 grid size-10 cursor-pointer place-items-center rounded-full bg-white text-wine shadow-sm" onClick={close} aria-label="Cerrar vista rápida"><X className="size-5" /></button>
           <div className="relative h-[30dvh] bg-nude/50 md:h-full md:min-h-96">
-            <Image src={image} alt={product.name} fill sizes="400px" className="object-contain mix-blend-multiply" />
+            <Image src={image} alt={product.name} fill unoptimized={image.startsWith("http")} sizes="400px" className="object-contain mix-blend-multiply" />
           </div>
           <div className="min-w-0 p-5 sm:p-7">
             {brand && <p className="mb-2 pr-8 text-xs font-semibold uppercase tracking-widest text-wine">{brand}</p>}

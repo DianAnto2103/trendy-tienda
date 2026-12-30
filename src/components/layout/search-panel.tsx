@@ -128,6 +128,7 @@ export function SearchPanel({ onClose, suggestions }: SearchPanelProps) {
                       src={product.imageUrl}
                       width={56}
                       height={56}
+                      unoptimized={product.imageUrl.startsWith("http")}
                       className="size-14 shrink-0 object-contain"
                       alt=""
                     />

@@ -472,7 +472,9 @@ export function ProductsManager({
                   const catSlug = product.category_id
                     ? categorySlugById.get(product.category_id)
                     : null;
-                  const thumbUrl = resolveProductImage(catSlug);
+                  const thumbUrl =
+                    product.uploadedImages[0]?.url ??
+                    resolveProductImage(catSlug, product.slug);
 
                   return (
                     <tr
@@ -501,6 +503,7 @@ export function ProductsManager({
                               src={thumbUrl}
                               alt={product.name}
                               fill
+                              unoptimized={thumbUrl.startsWith("http")}
                               sizes="40px"
                               className="object-cover"
                             />

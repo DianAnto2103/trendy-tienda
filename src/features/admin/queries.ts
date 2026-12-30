@@ -4,6 +4,7 @@ import type {
   CategoryRow,
   OrderItemRow,
   OrderRow,
+  ProductImageRow,
   ProductRow,
   ProductVariantRow,
   ProfileRow,
@@ -21,6 +22,7 @@ export interface AdminDashboardMetrics {
 export interface ProductWithVariants extends ProductRow {
   category_name: string | null;
   variants: ProductVariantRow[];
+  uploadedImages: ProductImageRow[];
 }
 
 export interface OrderWithItems extends OrderRow {
@@ -75,6 +77,26 @@ function readVariants(supabase: AdminClient, productId?: string) {
   });
 }
 
+async function readProductImagesSafe(
+  supabase: AdminClient,
+  productId?: string
+): Promise<ProductImageRow[]> {
+  try {
+    const query = supabase
+      .from("product_images")
+      .select("*")
+      .order("is_primary", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (productId) query.eq("product_id", productId);
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data;
+  } catch {
+    return [];
+  }
+}
+
 export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
   const supabase = await createSupabaseServerClient();
 
@@ -105,13 +127,14 @@ export async function getAdminCatalogData(): Promise<{
 }> {
   const supabase = await createSupabaseServerClient();
 
-  const [categories, productsData, variantsData] = await Promise.all([
+  const [categories, productsData, variantsData, imagesData] = await Promise.all([
     readCategories(supabase),
     readRows((from, to) =>
       supabase.from("products").select("*", { count: "exact" })
         .order("created_at", { ascending: false }).order("id").range(from, to)
     ),
     readVariants(supabase),
+    readProductImagesSafe(supabase),
   ]);
   const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -122,12 +145,20 @@ export async function getAdminCatalogData(): Promise<{
     variantsByProductId.set(variant.product_id, existing);
   }
 
+  const imagesByProductId = new Map<string, ProductImageRow[]>();
+  for (const img of imagesData) {
+    const existing = imagesByProductId.get(img.product_id) ?? [];
+    existing.push(img);
+    imagesByProductId.set(img.product_id, existing);
+  }
+
   const products: ProductWithVariants[] = productsData.map((product) => ({
     ...product,
     category_name: product.category_id
       ? (categoryNameById.get(product.category_id) ?? null)
       : null,
     variants: variantsByProductId.get(product.id) ?? [],
+    uploadedImages: imagesByProductId.get(product.id) ?? [],
   }));
 
   return { categories, products };
@@ -139,11 +170,13 @@ export async function getAdminProductById(productId: string): Promise<{
 }> {
   const supabase = await createSupabaseServerClient();
 
-  const [categories, { data: productData, error }, variants] = await Promise.all([
-    readCategories(supabase),
-    supabase.from("products").select("*").eq("id", productId).maybeSingle(),
-    readVariants(supabase, productId),
-  ]);
+  const [categories, { data: productData, error }, variants, uploadedImages] =
+    await Promise.all([
+      readCategories(supabase),
+      supabase.from("products").select("*").eq("id", productId).maybeSingle(),
+      readVariants(supabase, productId),
+      readProductImagesSafe(supabase, productId),
+    ]);
 
   if (error) throw new Error(READ_ERROR);
   if (!productData) {
@@ -159,6 +192,7 @@ export async function getAdminProductById(productId: string): Promise<{
       ...productData,
       category_name: categoryName,
       variants,
+      uploadedImages,
     },
   };
 }

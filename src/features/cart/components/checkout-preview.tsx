@@ -38,7 +38,7 @@ function BagSummary({ items, edit }: { items: CartItem[]; edit: () => void }) {
         {items.map((item) => (
           <li key={item.variantId} className="flex items-center gap-3 py-4">
             <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-white sm:size-20">
-              <Image src={item.imageUrl} alt="" fill sizes="80px" className="object-contain" />
+              <Image src={item.imageUrl} alt="" fill unoptimized={item.imageUrl.startsWith("http")} sizes="80px" className="object-contain" />
             </div>
             <div className="min-w-0 flex-1 text-sm">
               <Link href={productHref(item.productSlug, item.variantId)} className="font-medium wrap-anywhere hover:underline">

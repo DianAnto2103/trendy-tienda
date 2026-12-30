@@ -56,7 +56,7 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
           className="absolute inset-0 cursor-zoom-in"
           onClick={() => { setZoom(true); viewer.current?.showModal(); }}
         >
-          <Image src={current} alt={caption} fill sizes="(max-width: 767px) 100vw, 650px" className="object-contain mix-blend-multiply" loading="eager" />
+          <Image src={current} alt={caption} fill unoptimized={current.startsWith("http")} sizes="(max-width: 767px) 100vw, 650px" className="object-contain mix-blend-multiply" loading="eager" />
           <span className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/95 text-wine shadow-sm">
             <Expand className="size-4" />
           </span>
@@ -75,7 +75,7 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
               aria-pressed={i === index}
               className={cn("relative size-16 shrink-0 cursor-pointer overflow-hidden rounded-sm border bg-nude/50 hover:border-ink-muted sm:size-20", index === i ? "border-wine" : "border-transparent")}
             >
-              <Image src={src} alt="" fill sizes="80px" className="object-contain mix-blend-multiply" />
+              <Image src={src} alt="" fill unoptimized={src.startsWith("http")} sizes="80px" className="object-contain mix-blend-multiply" />
             </button>
           ))}
         </div>
@@ -89,7 +89,7 @@ export function ProductGallery({ name, image, photos = [] }: Props) {
       >
         {zoom ? (
           <div className="relative size-full">
-            <Image src={current} alt={caption} fill sizes="94vw" className="object-contain" />
+            <Image src={current} alt={caption} fill unoptimized={current.startsWith("http")} sizes="94vw" className="object-contain" />
             <button className="absolute right-3 top-3 grid size-11 cursor-pointer place-items-center rounded-full bg-white shadow-sm" type="button" onClick={() => viewer.current?.close()} aria-label="Cerrar fotografía"><X className="size-5" /></button>
             {arrows}
             <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm text-wine" role="status">{index + 1} / {list.length}</span>

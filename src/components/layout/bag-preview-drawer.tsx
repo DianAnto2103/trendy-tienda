@@ -120,6 +120,7 @@ export function BagPreviewDrawer({
                       src={item.imageUrl}
                       alt={item.productName}
                       fill
+                      unoptimized={item.imageUrl.startsWith("http")}
                       sizes="80px"
                       className="object-contain"
                     />
