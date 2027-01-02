@@ -1,14 +1,18 @@
 import { cache } from "react";
+import { cacheLife } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
+import { matchesSearch, normalizeSearch, searchTerms, type SearchEntry } from "./search";
 import productCopy from "@/data/product-copy.json";
 import { publicAttributes } from "./attributes";
 import { productMedia } from "./product-media";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { displayNames, groupProducts, selectedVariant, type CatalogVariant } from "./variant-groups";
 import { formatPen, resolveProductImage } from "@/features/catalog/utils";
 import { inCategory, inCollection, merchandising, storeFor, type Store } from "./taxonomy";
 import { previewCategories, previewProducts } from "./preview";
 import type {
+  Database,
   CategoryRow,
   ProductImageRow,
   ProductRow,
@@ -44,10 +48,15 @@ export interface CatalogFilters {
   collection?: string;
 }
 
+type CatalogClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
 export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => {
   if (!isSupabaseConfigured()) return previewCategories.filter((item) => item.is_active);
 
-  const supabase = await createSupabaseServerClient();
+  return loadCategories(await createSupabaseServerClient());
+});
+
+async function loadCategories(supabase: CatalogClient): Promise<PublicCategory[]> {
   const { data, error } = await supabase
     .from("categories")
     .select("*")
@@ -57,12 +66,11 @@ export const getPublicCategories = cache(async (): Promise<PublicCategory[]> => 
 
   if (error) throw new Error("No se pudieron cargar las categorías.");
   return data.map((row) => ({ ...row, store: storeFor(row.slug) }));
-});
+}
 
 type ImageRow = Pick<ProductImageRow, "product_id" | "variant_id" | "url" | "is_primary" | "sort_order">;
 
-async function fetchImages(): Promise<ImageRow[]> {
-  const supabase = await createSupabaseServerClient();
+async function fetchImages(supabase: CatalogClient): Promise<ImageRow[]> {
   // Supabase entrega como máximo 1000 filas por consulta: se leen por tandas.
   const data: ImageRow[] = [];
   for (let from = 0; ; from += 1000) {
@@ -120,28 +128,27 @@ export function displayPrice(product: PublicProduct) {
   return selectedVariant(product)?.price_cents ?? product.base_price_cents;
 }
 
-function normalize(text: string) {
-  return text.normalize("NFD").replace(/[\u0300-\u036f.]/g, "").toLowerCase().trim();
+function searchText(product: PublicProduct, variantName?: string) {
+  const names = displayNames(product.slug, product.variants[0]?.name);
+  return normalizeSearch([
+    names?.productName, names?.variantName,
+    product.name, product.vendor, product.short_description, product.category?.name,
+    product.attributes?.finish, product.attributes?.coverage, product.attributes?.size,
+    ...(product.attributes?.benefits ?? []), ...(product.attributes?.skinTypes ?? []),
+    variantName ?? product.variants.map((v) => v.name).join(" "),
+  ].join(" "));
 }
 
 function filterProducts(products: PublicProduct[], filters: CatalogFilters) {
-  const words = normalize(filters.query || "").split(/\s+/).filter(Boolean);
+  const terms = searchTerms(filters.query ?? "");
   const category = filters.categorySlug?.toLowerCase();
   const items = products.filter((product) => {
     if (product.status !== "active") return false;
     if (filters.store && product.store !== filters.store) return false;
     if (category && !inCategory(product, category)) return false;
     if (filters.collection && !inCollection(product, filters.collection, displayPrice(product))) return false;
-    if (!words.length) return true;
-    const names = displayNames(product.slug, product.variants[0]?.name);
-    const content = normalize([
-      names?.productName, names?.variantName,
-      product.name, product.vendor, product.short_description, product.category?.name,
-      product.attributes?.finish, product.attributes?.coverage, product.attributes?.size,
-      ...(product.attributes?.benefits ?? []), ...(product.attributes?.skinTypes ?? []),
-      ...product.variants.map((v) => v.name),
-    ].join(" "));
-    return words.every((word) => content.includes(word));
+    if (!filters.query?.trim()) return true;
+    return terms.length > 0 && matchesSearch(terms, searchText(product));
   });
 
   if (filters.sort === "price-asc") {
@@ -177,9 +184,12 @@ function withProductCopy(product: PublicProduct): PublicProduct {
 const readCatalog = cache(async (): Promise<PublicProduct[]> => {
   if (!isSupabaseConfigured()) return previewProducts;
 
-  const supabase = await createSupabaseServerClient();
+  return loadProducts(await createSupabaseServerClient(), getPublicCategories());
+});
+
+async function loadProducts(supabase: CatalogClient, categoriesPromise: Promise<PublicCategory[]>) {
   const [categories, products, variants, images] = await Promise.all([
-    getPublicCategories(),
+    categoriesPromise,
     supabase
       .from("products")
       .select("*")
@@ -192,11 +202,48 @@ const readCatalog = cache(async (): Promise<PublicProduct[]> => {
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
-    fetchImages(),
+    fetchImages(supabase),
   ]);
   if (products.error || variants.error) throw new Error("No se pudo cargar el catálogo.");
   return assembleProducts(products.data, categories, variants.data, images);
-});
+}
+
+// Este índice es común a todas las visitas. Usar únicamente la sesión anónima
+// y devolver campos públicos, sin perfiles, inventario exacto ni atributos privados.
+export async function getPublicSearchIndex(): Promise<SearchEntry[]> {
+  "use cache";
+  cacheLife({ stale: 0, revalidate: 15, expire: 45 });
+
+  let rows: PublicProduct[];
+  if (isSupabaseConfigured()) {
+    const { url, anonKey } = getSupabasePublicConfig();
+    const client = createClient<Database>(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    rows = await loadProducts(client, loadCategories(client));
+  } else {
+    rows = previewProducts;
+  }
+
+  const source = new Map(rows.map((row) => [row.id, row]));
+  const index: SearchEntry[] = [];
+  for (const product of groupProducts(filterProducts(rows, {}))) {
+    for (const variant of product.variants.length ? product.variants : [undefined]) {
+      const original = variant && source.get(variant.product_id);
+      index.push({
+        name: product.name,
+        slug: product.slug,
+        variantId: variant?.id,
+        option: variant && !/^(estándar|default title)$/i.test(variant.name) ? variant.name : undefined,
+        priceCents: variant?.price_cents ?? product.base_price_cents,
+        imageUrl: (variant && product.variantImages?.[variant.id]) || product.imageUrl,
+        available: Boolean(variant && variant.stock_quantity > 0),
+        keywords: searchText(original || product, variant?.name),
+      });
+    }
+  }
+  return index;
+}
 
 export async function getCatalogRows(filters: CatalogFilters = {}) {
   return filterProducts(await readCatalog(), filters);

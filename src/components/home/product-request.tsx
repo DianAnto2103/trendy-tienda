@@ -56,10 +56,13 @@ export function ProductRequest() {
           </label>
         </div>
         <p className="mt-[22px] text-[11px] leading-[1.6] text-[#666]">
-          Se abrirá un borrador en tu correo. Revísalo y envíalo para que podamos contactarte y cotizar el producto.
+          Al enviar tu solicitud, aceptas que nos comuniquemos contigo para brindarte información y cotizar el producto solicitado.
         </p>
         <button type="submit" className="mt-[22px] w-full cursor-pointer rounded-[6px] bg-[#292929] p-4 text-sm text-white transition-colors hover:bg-wine">Preparar mi solicitud ♡</button>
-        {draft && <p role="status" className="mt-4 break-words text-sm">Si no se abrió tu correo, puedes escribirnos a {contactEmail}.</p>}
+        <p role="status" className="mt-3 text-center text-xs leading-relaxed text-[#666] [overflow-wrap:anywhere]">
+          {draft ? "Envía el borrador desde tu correo. Si no se abrió, escríbenos a " : "Se abrirá un borrador. Envíalo desde tu correo a "}
+          <a href={`mailto:${contactEmail}`} className="text-wine underline underline-offset-2">{contactEmail}</a>.
+        </p>
       </form>
       <div className="mt-[65px] text-center">
         <h3 className={titleClass}>Productos que queremos traer</h3>

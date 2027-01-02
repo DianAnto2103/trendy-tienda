@@ -174,6 +174,18 @@
   .trendy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+body:has(.trendy-account[open]) {
+  overflow: hidden;
+}
+
+@media (min-width: 750px) and (min-height: 610px) {
+  .trendy-account {
+    inset: var(--account-top) max(28px, calc((100vw - 1600px) / 2 + 28px)) auto auto;
+    margin: 0;
+    max-height: calc(100dvh - var(--account-top) - 16px);
+  }
+}
+
 @keyframes fade-in-overlay {
   from {
     opacity: 0;

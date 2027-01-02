@@ -1,24 +1,20 @@
 import type { NextRequest } from "next/server";
-import { displayPrice, getPublicCatalog } from "@/features/catalog/queries";
-import { selectedVariant } from "@/features/catalog/variant-groups";
+import { getPublicSearchIndex } from "@/features/catalog/queries";
+import { suggestProducts } from "@/features/catalog/search";
 
 export async function GET(request: NextRequest) {
-  const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-  if (query.length < 2) return Response.json({ products: [] });
+  const params = request.nextUrl.searchParams;
+  const query = params.get("q")?.trim() ?? "";
+  const fullIndex = params.get("indice") === "1";
+  if (!query && !fullIndex) return Response.json({ products: [] });
   if (query.length > 160) return Response.json({ products: [] }, { status: 400 });
 
   try {
-    const matches = await getPublicCatalog({ query, limit: 5 });
-    const products = matches.map((item) => {
-      const variant = selectedVariant(item);
-      return {
-        name: item.name,
-        slug: item.slug,
-        variantId: variant?.id,
-        imageUrl: (variant && item.variantImages?.[variant.id]) || item.imageUrl,
-        priceCents: displayPrice(item),
-      };
-    });
+    const index = await getPublicSearchIndex();
+    if (fullIndex) return Response.json({ index });
+    const products = suggestProducts(index, query).map(({ name, slug, variantId, imageUrl, priceCents }) => ({
+      name, slug, variantId, imageUrl, priceCents,
+    }));
     return Response.json({ products });
   } catch {
     return Response.json({ products: [] }, { status: 503 });

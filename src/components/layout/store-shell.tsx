@@ -39,7 +39,6 @@ export function StoreShell({ children, entry = false }: { children: ReactNode; e
         socialLinks={SOCIAL_LINKS}
         searchSuggestions={SEARCH_SUGGESTIONS}
         homeHref="/"
-        categoriesHref="/catalogo"
         accountSlot={
           <Suspense fallback={<AccountNavFallback />}>
             <AccountNavButton />

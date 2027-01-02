@@ -44,12 +44,12 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
           autoComplete="email"
           required
           placeholder="tu@correo.com"
-          className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-base min-[750px]:text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
           <label
             htmlFor="login-password"
             className="block text-sm font-medium text-ink"
@@ -70,11 +70,11 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
           autoComplete="current-password"
           required
           placeholder="••••••••"
-          className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-base min-[750px]:text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 
-      <Button type="submit" size="lg" disabled={isPending} className="w-full h-10">
+      <Button type="submit" size="lg" disabled={isPending} className="h-[47px] w-full rounded-none bg-wine tracking-wide text-white hover:bg-wine-hover">
         {isPending ? "Iniciando sesión..." : "Iniciar sesión"}
       </Button>
     </form>

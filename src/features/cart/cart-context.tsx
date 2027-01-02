@@ -10,7 +10,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { bagLines, resizeLine, type BagLine } from "./bag-lines";
+import { useRouter } from "next/navigation";
+import { bagLines, resizeLine } from "./bag-lines";
 import { checkCart } from "./check-cart";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -30,15 +31,9 @@ export interface CartItem {
 interface CartContextValue {
   items: CartItem[];
   totalItems: number;
-  subtotalCents: number;
-  isBagOpen: boolean;
-  availability: "checking" | "failed" | "updated" | "verified";
-  retryCheck: () => void;
+  ready: boolean;
   openBag: () => void;
-  closeBag: () => void;
   addItems: (items: CartItem[]) => string | null;
-  updateQuantity: (variantId: string, quantity: number) => void;
-  lines: BagLine[];
   clearBag: () => void;
 }
 
@@ -117,34 +112,87 @@ function subscribeToCart(callback: () => void) {
   };
 }
 
-function getServerSnapshot(): CartItem[] {
-  return EMPTY_CART;
+function getServerSnapshot() {
+  return null;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const items = useSyncExternalStore(
-    subscribeToCart,
-    readStoredCart,
-    getServerSnapshot
+  const stored = useSyncExternalStore(subscribeToCart, readStoredCart, getServerSnapshot);
+  const ready = stored !== null;
+  const items = stored ?? EMPTY_CART;
+  const router = useRouter();
+  const openBag = useCallback(() => router.push("/carrito"), [router]);
+
+  const addItems = useCallback(
+    (items: CartItem[]) => {
+      const next = [...readStoredCart()];
+      for (const incoming of items) {
+        const index = next.findIndex((item) => item.variantId === incoming.variantId);
+        const quantity = (next[index]?.quantity ?? 0) + incoming.quantity;
+        if (!Number.isSafeInteger(incoming.quantity) || incoming.quantity <= 0 || quantity > incoming.maxStock) {
+          return "La cantidad solicitada supera las unidades disponibles.";
+        }
+        const item = { ...incoming, quantity };
+        if (index === -1) next.push(item);
+        else next[index] = item;
+      }
+
+      if (!writeStoredCart(next)) {
+        return "No se pudo guardar tu bolsa en este navegador.";
+      }
+      openBag();
+      return null;
+    },
+    [openBag]
   );
-  const [isBagOpen, setIsBagOpen] = useState(false);
+
+  const clearBag = useCallback(() => {
+    writeStoredCart(EMPTY_CART);
+  }, []);
+
+  const totalItems = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items]
+  );
+
+  const value = useMemo<CartContextValue>(
+    () => ({ items, ready, totalItems, openBag, addItems, clearBag }),
+    [items, ready, totalItems, openBag, addItems, clearBag]
+  );
+
+  return <CartContext value={value}>{children}</CartContext>;
+}
+
+export function useCart(): CartContextValue | null {
+  return useContext(CartContext);
+}
+
+function reviewKey(items: CartItem[], attempt: number) {
+  return JSON.stringify([attempt, items.map((item) => item.variantId)]);
+}
+
+// Limitar la verificación al tiempo que la clienta está en la página del carrito.
+export function useCartReview() {
+  const cart = useCart();
+  const items = cart?.items ?? EMPTY_CART;
+  const ready = cart?.ready ?? false;
   const [verification, setVerification] = useState<{
     key: string;
     pools?: CartItem[][];
-    status: CartContextValue["availability"];
+    status: "failed" | "updated" | "verified";
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retryCheck = useCallback(() => setAttempt((n) => n + 1), []);
-  const key = JSON.stringify([attempt, items.map((item) => item.variantId)]);
+  const key = reviewKey(items, attempt);
   const availability = verification?.key === key ? verification.status : "checking";
 
   const pools = verification?.key === key ? verification.pools : undefined;
   const lines = useMemo(() => bagLines(items, pools), [items, pools]);
 
   useEffect(() => {
-    if (!isBagOpen) return;
+    if (!ready) return;
     const snapshot = readStoredCart();
     if (!snapshot.length) return;
     const controller = new AbortController();
@@ -166,91 +214,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!signal.aborted) setVerification({ key, status: "failed" });
     });
     return () => controller.abort();
-  }, [isBagOpen, key]);
-
-  const openBag = useCallback(() => setIsBagOpen(true), []);
-  const closeBag = useCallback(() => {
-    setIsBagOpen(false);
-    setVerification(null);
-  }, []);
-
-  const addItems = useCallback(
-    (items: CartItem[]) => {
-      const next = [...readStoredCart()];
-      for (const incoming of items) {
-        const index = next.findIndex((item) => item.variantId === incoming.variantId);
-        const quantity = (next[index]?.quantity ?? 0) + incoming.quantity;
-        if (!Number.isSafeInteger(incoming.quantity) || incoming.quantity <= 0 || quantity > incoming.maxStock) {
-          return "La cantidad solicitada supera las unidades disponibles.";
-        }
-        const item = { ...incoming, quantity };
-        if (index === -1) next.push(item);
-        else next[index] = item;
-      }
-
-      if (!writeStoredCart(next)) {
-        return "No se pudo guardar tu bolsa en este navegador.";
-      }
-      setIsBagOpen(true);
-      return null;
-    },
-    []
-  );
+  }, [ready, key]);
 
   const updateQuantity = useCallback((variantId: string, quantity: number) => {
     const current = readStoredCart();
     const line = bagLines(current, pools).find((row) => row.variantId === variantId);
-    if (line) writeStoredCart(resizeLine(current, line, quantity));
-  }, [pools]);
-
-  const clearBag = useCallback(() => {
-    writeStoredCart(EMPTY_CART);
-  }, []);
-
-  const totalItems = useMemo(
-    () => items.reduce((sum, item) => sum + item.quantity, 0),
-    [items]
-  );
+    if (!line || current !== items) return;
+    const next = resizeLine(current, line, quantity);
+    if (!writeStoredCart(next)) return;
+    // Al variar la cantidad solo se usan lotes ya verificados. Mantener la fila
+    // y el foco mientras se vuelve a consultar un cambio de referencias.
+    if (pools && verification) {
+      setVerification({ ...verification, key: reviewKey(next, attempt) });
+    }
+  }, [attempt, items, pools, verification]);
 
   const subtotalCents = useMemo(
     () => items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0),
     [items]
   );
 
-  const value = useMemo<CartContextValue>(
-    () => ({
-      items,
-      totalItems,
-      subtotalCents,
-      isBagOpen,
-      availability,
-      retryCheck,
-      openBag,
-      closeBag,
-      addItems,
-      updateQuantity,
-      lines,
-      clearBag,
-    }),
-    [
-      items,
-      totalItems,
-      subtotalCents,
-      isBagOpen,
-      availability,
-      retryCheck,
-      openBag,
-      closeBag,
-      addItems,
-      updateQuantity,
-      lines,
-      clearBag,
-    ]
-  );
-
-  return <CartContext value={value}>{children}</CartContext>;
-}
-
-export function useCart(): CartContextValue | null {
-  return useContext(CartContext);
+  return { ready, lines, totalItems: cart?.totalItems ?? 0, subtotalCents, availability, retryCheck, updateQuantity };
 }

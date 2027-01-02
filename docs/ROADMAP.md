@@ -38,6 +38,10 @@
 - [x] Fichas con opciones de tamaño y tono, galería y carrito con verificación de precios y stock.
 - [ ] Completar las fotos específicas que faltan y obtener la aprobación visual.
 
+El encabezado mantiene el logotipo al desplegar el menú y permite acceder a la cuenta en una ventana flotante. La lupa filtra un índice público de sugerencias por nombre, categoría y tono. El catálogo y el carrito consultan sus datos por separado.
+
+La página `/carrito` permite modificar las cantidades y revisar el subtotal. Al abrirla se verifican las existencias y los precios. La compra simulada se ofrece solo en modo de vista previa.
+
 El catálogo publicado por Supabase determina los productos, precios y existencias. El precio de S/ 0,00 es válido y se puede añadir el producto al carrito cuando hay stock. Las descripciones de `src/data/product-copy.json` completan únicamente fichas coincidentes sin texto propio. Las portadas se guardan en `public/images/shopify/secciones`.
 
 Los formularios de novedades y productos a pedido preparan un borrador de correo. El descuento de bienvenida queda pendiente para la fase de checkout.
@@ -53,7 +57,7 @@ Los formularios de novedades y productos a pedido preparan un borrador de correo
 | F1-04 | Construir página de inicio (`/`) | Dev A | P0 |
 | F1-05 | Construir catálogo (`/catalogo`) con UI de búsqueda y filtros | Dev A | P0 |
 | F1-06 | Construir ficha de producto (`/producto/[slug]`) con galería y selector de tonos/variantes | Dev A | P0 |
-| F1-07 | Construir bolsa de compras (drawer/página `/bolsa`) | Dev A | P1 |
+| F1-07 | Construir la página del carrito (`/carrito`) | Dev A | P1 |
 | F1-08 | Validación del prototipo con el cliente y ajuste de feedback | Ambos | P0 |
 
 - **Criterios de aceptación:** Navegación completa y responsive (móvil + escritorio), accesible, sin errores visuales ni de consola, y **aprobación explícita del cliente**.
